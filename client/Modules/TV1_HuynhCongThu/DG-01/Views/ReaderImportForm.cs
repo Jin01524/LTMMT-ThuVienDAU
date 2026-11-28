@@ -4,7 +4,7 @@ using ThuVienDAU.Services;
 
 namespace ThuVienDAU.Forms;
 
-public sealed class ReaderImportForm : Form
+public sealed partial class ReaderImportForm : StyledForm
 {
     private readonly ReaderImportClientService service;
     private readonly SessionContext sessionContext;
@@ -79,7 +79,7 @@ public sealed class ReaderImportForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Không đọc được file", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, exception.Message, "Không đọc được file", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -96,7 +96,7 @@ public sealed class ReaderImportForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Không kiểm tra được file", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, exception.Message, "Không kiểm tra được file", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -104,7 +104,7 @@ public sealed class ReaderImportForm : Form
     {
         var session = sessionContext.Current;
         if (session is null || previewCommand is null) return;
-        if (MessageBox.Show(this, "Chỉ các dòng hợp lệ sẽ được thêm/cập nhật. Ô trống khi cập nhật được giữ nguyên. Tiếp tục?",
+        if (UiDialog.Show(this, "Chỉ các dòng hợp lệ sẽ được thêm/cập nhật. Ô trống khi cập nhật được giữ nguyên. Tiếp tục?",
                 "Xác nhận nhập độc giả", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         importButton.Enabled = false;
         try
@@ -112,14 +112,14 @@ public sealed class ReaderImportForm : Form
             var result = await service.CommitAsync(session.SessionId, previewCommand);
             ShowResult(result);
             exportButton.Enabled = result.ErrorRows > 0;
-            MessageBox.Show(this,
+            UiDialog.Show(this,
                 $"Đã nhập {result.ValidRows} dòng (thêm mới {result.CreatedRows}, cập nhật {result.UpdatedRows}); {result.ErrorRows} dòng lỗi không được ghi.",
                 "Kết quả nhập", MessageBoxButtons.OK, MessageBoxIcon.Information);
             previewCommand = null;
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Không hoàn tất nhập", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            UiDialog.Show(this, exception.Message, "Không hoàn tất nhập", MessageBoxButtons.OK, MessageBoxIcon.Error);
             importButton.Enabled = true;
         }
     }
@@ -149,7 +149,7 @@ public sealed class ReaderImportForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Không xuất được file lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            UiDialog.Show(this, exception.Message, "Không xuất được file lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 

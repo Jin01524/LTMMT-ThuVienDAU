@@ -3,7 +3,7 @@ using ThuVienDAU.Services;
 
 namespace ThuVienDAU.Forms;
 
-public sealed class ReaderAccountForm : Form
+public sealed partial class ReaderAccountForm : StyledForm
 {
     private readonly AuthenticationService authenticationService;
     private readonly SessionContext sessionContext;
@@ -52,7 +52,7 @@ public sealed class ReaderAccountForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Tài khoản độc giả", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, exception.Message, "Tài khoản độc giả", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -60,12 +60,12 @@ public sealed class ReaderAccountForm : Form
     {
         if (sessionContext.Current is null || grid.CurrentRow?.DataBoundItem is not ReaderAccountItem account)
         {
-            MessageBox.Show(this, "Chọn tài khoản độc giả cần thay đổi.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            UiDialog.Show(this, "Chọn tài khoản độc giả cần thay đổi.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         if (string.IsNullOrWhiteSpace(reason))
         {
-            MessageBox.Show(this, "Bắt buộc nhập lý do.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, "Bắt buộc nhập lý do.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -77,7 +77,7 @@ public sealed class ReaderAccountForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Không thay đổi được trạng thái", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, exception.Message, "Không thay đổi được trạng thái", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 }

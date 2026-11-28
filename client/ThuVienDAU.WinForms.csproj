@@ -9,6 +9,7 @@
     <AssemblyName>ThuVienDAU</AssemblyName>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,5 +20,11 @@
 
   <ItemGroup>
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Presentation/Assets/Roboto-Regular.ttf" LogicalName="ThuVienDAU.Assets.Roboto-Regular.ttf" />
+    <EmbeddedResource Include="Presentation/Assets/Roboto-Bold.ttf" LogicalName="ThuVienDAU.Assets.Roboto-Bold.ttf" />
+    <EmbeddedResource Include="Presentation/Assets/logo-dau.png" LogicalName="ThuVienDAU.Assets.logo-dau.png" />
+    <None Update="Presentation/Assets/OFL-Roboto.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

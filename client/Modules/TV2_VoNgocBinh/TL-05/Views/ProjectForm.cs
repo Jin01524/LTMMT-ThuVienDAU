@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 namespace ThuVienDAU.Catalog;
-public sealed class ProjectForm : WorkForm
+public sealed partial class ProjectForm : WorkForm
 {
     private readonly DataGridView members=Grid();
     private readonly ListBox files=new(){Dock=DockStyle.Fill,DisplayMember=nameof(AttachmentItem.TenTep)};
@@ -48,7 +48,7 @@ public sealed class ProjectForm : WorkForm
                 int offset=0,total;do{var chunk=await Api.CallAsync<FileData>("TV2_FILE_READ",new FileRead(item!.IdDauTaiLieu,Path.GetFileNameWithoutExtension(attachment.DuongDan),offset),Session);var bytes=Convert.FromBase64String(chunk.DuLieu);if(bytes.Length==0)throw new InvalidDataException("Tệp thiếu dữ liệu.");await output.WriteAsync(bytes);offset+=bytes.Length;total=chunk.KichThuoc;}while(offset<total);
             }
             File.Move(temp,save.FileName,true);Status.Text="Đã tải PDF: "+save.FileName;
-            if(MessageBox.Show(this,"Mở PDF vừa tải?","PDF",MessageBoxButtons.YesNo)==DialogResult.Yes)Process.Start(new ProcessStartInfo(save.FileName){UseShellExecute=true});
+            if(UiDialog.Show(this,"Mở PDF vừa tải?","PDF",MessageBoxButtons.YesNo)==DialogResult.Yes)Process.Start(new ProcessStartInfo(save.FileName){UseShellExecute=true});
         }
         finally{if(File.Exists(temp))File.Delete(temp);}
     }

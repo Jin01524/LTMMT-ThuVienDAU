@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace ThuVienDAU.Circulation.LT04
 {
-    public class LoanHistoryForm : Form
+    public partial class LoanHistoryForm : StyledForm
     {
         private readonly LoanHistoryService _service;
 
@@ -117,7 +117,7 @@ namespace ThuVienDAU.Circulation.LT04
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Lỗi tải lịch sử", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Lỗi tải lịch sử", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
@@ -177,7 +177,7 @@ namespace ThuVienDAU.Circulation.LT04
                 $"Tình trạng khi trả: {(string.IsNullOrEmpty(r.ReturnCondition) ? "—" : r.ReturnCondition)}\n" +
                 $"Ghi chú: {(string.IsNullOrEmpty(r.Note) ? "Không có" : r.Note)}";
 
-            MessageBox.Show(this, msg, $"Chi tiết khoản mượn #{r.DetailId}", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            UiDialog.Show(this, msg, $"Chi tiết khoản mượn #{r.DetailId}", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 }

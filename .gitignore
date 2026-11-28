@@ -44,3 +44,7 @@ ibdata*
 
 # Superseded task tracker retained locally because it was open in Excel
 /outputs/phan_cong_nhom_3/Phan_cong_module_nhom_3.xlsx
+
+# Local UI preview binaries and design archive (source and preview images are tracked)
+/outputs/ban_chay_UI_UX_20261128/
+/outputs/UI_UX_ThuVienDAU.zip

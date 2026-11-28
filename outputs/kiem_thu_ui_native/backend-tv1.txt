@@ -1,0 +1,96 @@
+PASS all five login roles work over TCP
+PASS reader search retained after merge
+PASS reader search needs authenticated frame token
+PASS reader cannot browse staff directory
+PASS short reader query rejected
+PASS reader search parameterized
+PASS injection term does not return all readers
+PASS system configuration JSON copied beside console server
+PASS reader cannot read system configuration
+PASS audit API retained over TCP
+PASS cataloger cannot browse system audit
+PASS invalid audit date interval rejected
+PASS reader report retained over TCP
+PASS report totals match fixture rows
+PASS reader report filter works
+PASS report student filter count
+PASS librarian cannot access reader report
+PASS cataloger cannot lock borrowing
+PASS admin cannot lock borrowing
+PASS librarian cannot lock borrowing
+PASS manager locks borrowing
+PASS borrow lock leaves reader login active
+PASS manager unlocks borrowing
+PASS payload cannot impersonate manager frame token
+PASS cataloger locks reader login
+PASS locked reader cannot log in
+PASS login lock does not change borrowing
+PASS cataloger unlocks reader login
+PASS manager cannot lock reader login
+PASS real login session opens merged TV2 DDC
+PASS reader cannot open TV2 catalog
+PASS disabled existing session denied by current DB account state
+PASS existing session rechecks changed DB role
+PASS logout command works
+PASS logged out session cannot use TV1
+PASS logged out session cannot use TV2
+PASS oversized audit returns bounded actionable TCP error
+PASS DG-01 CSV parser maps workbook headers and preserves identifier zeros
+
+PASS DG-01 XLSX parser maps workbook headers and honors zero-padded numeric codes
+
+PASS restore maintenance waits for active operations to drain
+
+PASS new operations are blocked while restore maintenance is pending
+
+PASS restore holds the maintenance gate until completion
+
+PASS queued operations resume after maintenance completes
+
+PASS actual client reader search over TCP
+
+PASS DG-01 preview separates valid and invalid rows
+
+PASS DG-01 commits valid rows only and returns rejected rows
+
+PASS DG-01 normalizes school code and preserves borrowing permission
+
+PASS DG-01 synchronizes inactive status without changing borrow permission
+
+PASS DG-01 import requires manager role
+
+PASS DG-01 import writes audit summary
+
+PASS actual client configuration over TCP
+
+PASS actual client reader report includes imported fixture reader
+
+PASS actual client audit over TCP
+
+PASS actual client locks borrow permission as manager
+
+PASS actual client unlocks borrow permission as manager
+
+PASS real login session opens TV2 without manual demo token
+
+PASS real login creates TV2 title through shared actor/session
+
+PASS real login opens new MARC21 module
+
+PASS real login opens new project/PDF metadata module
+
+PASS real login opens new stocktake module
+
+PASS real login opens new disposal module
+
+PASS real login opens new stock report module
+
+PASS actual client cataloger login lock/unlock remains separate from borrowing
+
+PASS logout revokes actual client directory access
+
+PASS 27 actual client service checks
+
+
+PASS actual client service suite passes against same isolated server
+PASS 38 server checks; fixture=tv1-merge-fixture-1795867889382344700

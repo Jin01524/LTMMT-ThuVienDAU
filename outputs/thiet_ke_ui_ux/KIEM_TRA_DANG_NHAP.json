@@ -1,0 +1,21 @@
+{
+  "date": "2026-11-28",
+  "scope": "Offline prototype login only; native render results are separate",
+  "checks": [
+    {
+      "width": 1366,
+      "buttonAligned": true,
+      "noHorizontalOverflow": true
+    },
+    {
+      "width": 1280,
+      "buttonAligned": true,
+      "noHorizontalOverflow": true
+    },
+    {
+      "width": 1024,
+      "buttonAligned": true,
+      "noHorizontalOverflow": true
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+Native WinForms construction/render only. Startup API loading suppressed; no real authentication/DB or business transaction is asserted.
+PASS native controls rendered home
+PASS native controls rendered borrow
+PASS native controls rendered return
+PASS native controls rendered renew
+PASS native controls rendered history
+PASS native controls rendered readers
+PASS native controls rendered import
+PASS native controls rendered titles
+PASS native controls rendered ddc
+PASS native controls rendered marc
+PASS native controls rendered copies
+PASS native controls rendered locations
+PASS native controls rendered projects
+PASS native controls rendered labels
+PASS native controls rendered inventory
+PASS native controls rendered disposal
+PASS native controls rendered violations
+PASS native controls rendered void-violation
+PASS native controls rendered collection
+PASS native controls rendered room
+PASS native controls rendered feedback
+PASS native controls rendered reader-report
+PASS native controls rendered stock-report
+PASS native controls rendered circulation-report
+PASS native controls rendered settings
+PASS native controls rendered audit
+PASS native controls rendered backup
+PASS native controls rendered help
+PASS native controls rendered connection
+PASS native route access THU_THU
+PASS native route access BIEN_MUC
+PASS native route access QUAN_TRI
+PASS native route access DOC_GIA
+PASS native layouts 1366x768 at 125% system DPI
+PASS native layouts 1280x720 at 125% system DPI
+PASS native layouts 1024x650 at 125% system DPI
+PASS login render and all 7 catalog editor fields retained

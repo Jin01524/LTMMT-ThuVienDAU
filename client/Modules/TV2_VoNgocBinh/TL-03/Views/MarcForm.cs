@@ -1,6 +1,6 @@
 using System.ComponentModel;
 namespace ThuVienDAU.Catalog;
-public sealed class MarcForm : WorkForm
+public sealed partial class MarcForm : WorkForm
 {
     private readonly DataGridView grid=Grid(true);
     private readonly TextBox leader=new(){Width=240,MaxLength=24,Text="00000nam a2200000   4500"};
@@ -24,7 +24,7 @@ public sealed class MarcForm : WorkForm
     }
     private void Template()
     {
-        if(title is null)throw new InvalidOperationException("Chọn đầu tài liệu trước.");if(rows.Count>0&&MessageBox.Show(this,"Thay nội dung đang nhập bằng mẫu mới?","Mẫu MARC",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+        if(title is null)throw new InvalidOperationException("Chọn đầu tài liệu trước.");if(rows.Count>0&&UiDialog.Show(this,"Thay nội dung đang nhập bằng mẫu mới?","Mẫu MARC",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
         rows=new(new List<MarcLine>{new(){Nhom=1,NhanTruong="001",ChiThi1=" ",ChiThi2=" ",MaTruongCon="",NoiDung="DAU-"+title.IdDauTaiLieu},new(){Nhom=2,NhanTruong="005",ChiThi1=" ",ChiThi2=" ",MaTruongCon="",NoiDung=DateTime.UtcNow.ToString("yyyyMMddHHmmss.0")},new(){Nhom=3,NhanTruong="008",ChiThi1=" ",ChiThi2=" ",MaTruongCon="",NoiDung=new string(' ',40)},new(){Nhom=4,NhanTruong="245",NoiDung=title.NhanDe}});
         if(title.MaDDC is not null){rows.Add(new(){Nhom=5,NhanTruong="082",ChiThi1="1",ChiThi2="4",MaTruongCon="a",NoiDung=title.MaDDC});rows.Add(new(){Nhom=5,NhanTruong="082",ChiThi1="1",ChiThi2="4",MaTruongCon="2",NoiDung="23"});}
         grid.DataSource=rows;Status.Text="Mẫu là nháp, cần điền 008 và thông tin từ tài liệu thực tế trước khi kiểm.";

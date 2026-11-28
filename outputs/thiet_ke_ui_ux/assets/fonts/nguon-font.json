@@ -1,0 +1,11 @@
+{
+  "family": "Roboto",
+  "source": "https://github.com/google/fonts/tree/main/ofl/roboto",
+  "download": "https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf",
+  "sourceSha256": "d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134",
+  "output": "Roboto-Vietnamese.woff2",
+  "outputSha256": "e84ea8fd94c767feb0115c95ede7f2a2a66530794ca04351458da5c9e8547def",
+  "license": "SIL Open Font License 1.1; see OFL-Roboto.txt",
+  "subset": "Latin, Latin extended, Vietnamese, punctuation, currency symbols; variable weights retained",
+  "date": "2026-11-28"
+}

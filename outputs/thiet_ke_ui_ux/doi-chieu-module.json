@@ -1,0 +1,169 @@
+{
+  "repoHead": "276dd3e7714e1c70182f22332216a041a8b07d20",
+  "date": "2026-11-28",
+  "scope": "Static UI/API and source comparison; not production integration QA",
+  "modules": [
+    {
+      "module": "HT-01",
+      "screen": "Trang làm việc / kết nối",
+      "alignment": "Menu theo vai trò, trạng thái client→server→DB; ẩn kỹ thuật trong mục hỗ trợ. Dashboard là bố cục đề xuất, không phải số liệu API.",
+      "evidence": "[MainForm.cs:39](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/client/Modules/TV1_HuynhCongThu/HT-01/Views/MainForm.cs#L39)"
+    },
+    {
+      "module": "HT-02",
+      "screen": "Đăng nhập / cấp tài khoản / khóa đăng nhập",
+      "alignment": "Đủ 5 vai trò, nhập lại mật khẩu; Độc giả bắt buộc gắn hồ sơ. Chỉ Biên mục khóa/mở đăng nhập, độc lập quyền mượn.",
+      "evidence": "[AuthenticationService.cs:98](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV1_HuynhCongThu/HT-02/Services/AuthenticationService.cs#L98)"
+    },
+    {
+      "module": "HT-03",
+      "screen": "Cấu hình / nhật ký",
+      "alignment": "Cấu hình chỉ đọc theo API hiện có; không thêm nút lưu giả. Nhật ký xem chi tiết theo nhu cầu.",
+      "evidence": "[SystemAdministrationService.cs:10](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV1_HuynhCongThu/HT-03/Services/SystemAdministrationService.cs#L10)"
+    },
+    {
+      "module": "HT-04",
+      "screen": "Sao lưu / phục hồi",
+      "alignment": "Câu xác nhận PHUC_HOI + tên CSDL; giữ bản sao an toàn, chặn ghi và yêu cầu đăng nhập lại theo server. Mẫu không phục hồi DB thật.",
+      "evidence": "[DatabaseBackupService.cs:97](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV1_HuynhCongThu/HT-04/Services/DatabaseBackupService.cs#L97)"
+    },
+    {
+      "module": "DG-01",
+      "screen": "Nhập danh sách trường",
+      "alignment": "Quản lý: chọn tệp → xem trước hợp lệ/lỗi → xác nhận; 500 dòng/10 MiB; chung nguồn hồ sơ SV và cán bộ.",
+      "evidence": "[ReaderImportService.cs:12](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV1_HuynhCongThu/DG-01/Services/ReaderImportService.cs#L12)"
+    },
+    {
+      "module": "DG-02",
+      "screen": "Hồ sơ độc giả",
+      "alignment": "Nhân viên xem hồ sơ, đối tượng, khoa/ngành, trạng thái, khoản mượn. Không xóa hồ sơ hoặc phát hành thẻ.",
+      "evidence": "[ReaderManagementService.cs:13](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV1_HuynhCongThu/DG-02/Services/ReaderManagementService.cs#L13)"
+    },
+    {
+      "module": "DG-03",
+      "screen": "Quyền mượn",
+      "alignment": "Chỉ Quản lý khóa/mở quyền mượn có lý do; không đồng nhất khóa đăng nhập. Server quyết định đủ điều kiện mở/mượn.",
+      "evidence": "[ReaderManagementService.cs:60](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV1_HuynhCongThu/DG-02/Services/ReaderManagementService.cs#L60)"
+    },
+    {
+      "module": "BC-01",
+      "screen": "Báo cáo độc giả",
+      "alignment": "Đủ 5 đối tượng; khoa/ngành; ngày áp dụng cho nhật ký. Các tab thống kê/danh sách/nhật ký và cảnh báo giới hạn 5.000.",
+      "evidence": "[ReaderReportForm.cs:59](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/client/Modules/TV1_HuynhCongThu/BC-01/Views/ReaderReportForm.cs#L59)"
+    },
+    {
+      "module": "TL-01",
+      "screen": "DDC23",
+      "alignment": "Thêm/sửa mã, mã cha, tên mục, nguồn, căn cứ ghép và vị trí tra; đối chiếu bản in tiếng Việt rút gọn; không gán mã theo ngành tự động.",
+      "evidence": "[CatalogService.cs:37](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV2_VoNgocBinh/Shared/CatalogService.cs#L37)"
+    },
+    {
+      "module": "TL-02",
+      "screen": "Đầu tài liệu",
+      "alignment": "Loại Sách/Đồ án/Luận văn/Khác; ba trạng thái phân loại; vị trí tra; hiển thị nội bộ. Chuyển Dự kiến trước khi đổi mã đã xác nhận.",
+      "evidence": "[CatalogService.cs:52](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV2_VoNgocBinh/Shared/CatalogService.cs#L52)"
+    },
+    {
+      "module": "TL-03",
+      "screen": "Biên mục MARC",
+      "alignment": "Nháp/kiểm tra tách riêng; nâng cao có Leader/008 và thêm/xóa/sắp xếp dòng; 082 bản rút gọn. Kiểm cấu trúc mẫu không thay validator.",
+      "evidence": "[MarcService.cs:4](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV2_VoNgocBinh/TL-03/MarcService.cs#L4)"
+    },
+    {
+      "module": "TL-04",
+      "screen": "Bản sách / vị trí",
+      "alignment": "Bổ sung ký hiệu xếp giá, trạng thái, Tốt/Cũ/Hỏng, giá, ngày nhập; giữ đầu tài liệu khi sửa; bản đang mượn chỉ xem. Vị trí dãy/ngăn.",
+      "evidence": "[CopyForm.cs:21](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/client/Modules/TV2_VoNgocBinh/TL-04/Views/CopyForm.cs#L21)"
+    },
+    {
+      "module": "TL-05",
+      "screen": "Đồ án / luận văn",
+      "alignment": "Chọn đầu tài liệu đã có; ngành, khóa, nhiều người thực hiện/hướng dẫn; lưu trước khi đính kèm PDF; tối đa 20 MiB.",
+      "evidence": "[ProjectService.cs:4](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV2_VoNgocBinh/TL-05/ProjectService.cs#L4)"
+    },
+    {
+      "module": "TL-07",
+      "screen": "In nhãn",
+      "alignment": "Nhãn ghép barcode + gáy, A4 hai cột; xem các bản được chọn; ràng buộc 1–40 ký tự ASCII in được.",
+      "evidence": "[LabelForm.cs:4](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/client/Modules/TV2_VoNgocBinh/TL-07/Views/LabelForm.cs#L4)"
+    },
+    {
+      "module": "KK-01",
+      "screen": "Kiểm kê",
+      "alignment": "Dự kiến → Đang kiểm → Hoàn tất hoặc Hủy; snapshot loại đang mượn/thanh lý; vị trí thực tế; khớp/sai vị trí/hỏng/thừa/thiếu; chặn khoản mượn mới chưa kiểm.",
+      "evidence": "[StocktakeService.cs:2](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV2_VoNgocBinh/KK-01/StocktakeService.cs#L2)"
+    },
+    {
+      "module": "KK-02",
+      "screen": "Thanh lý",
+      "alignment": "Biên mục đề nghị; Quản lý duyệt/chốt trong một quyết định hoặc từ chối. Cần căn cứ; bản đang mượn bị chặn; liên kết kiểm kê chỉ dùng đợt hoàn tất.",
+      "evidence": "[DisposalService.cs:21](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV2_VoNgocBinh/KK-02/DisposalService.cs#L21)"
+    },
+    {
+      "module": "BC-02",
+      "screen": "Báo cáo kho",
+      "alignment": "Loại có Khác, DDC chính xác, ngày nhập tùy chọn. Không lọc ngày = tồn kho hiện tại; không nhầm số đầu và số bản.",
+      "evidence": "[StockReportService.cs:2](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV2_VoNgocBinh/BC-02/StockReportService.cs#L2)"
+    },
+    {
+      "module": "LT-01",
+      "screen": "Mượn sách",
+      "alignment": "Định danh trường; chặn trùng nhan đề trong giỏ và khoản đang mượn; hạn mức 2/10 hoặc 3/15; hiển thị giờ/cutoff theo nội quy, server kiểm thời điểm.",
+      "evidence": "[LoanService.cs:40](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV3_TranMyNhung/LT-01/LoanService.cs#L40)"
+    },
+    {
+      "module": "LT-02",
+      "screen": "Trả sách",
+      "alignment": "Quét barcode/ĐKCB, thêm danh sách, ghi chú; bình thường/hỏng/báo mất; có thể trả một phần phiếu, không thu tiền trong bước trả.",
+      "evidence": "[LoanService.cs:85](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV3_TranMyNhung/LT-01/LoanService.cs#L85)"
+    },
+    {
+      "module": "LT-03",
+      "screen": "Gia hạn",
+      "alignment": "Nhập ngày mới, căn cứ, xác nhận không có người khác đăng ký; không tự đặt số lần/ngày. Chặn quá hạn/nợ/vi phạm chờ xử lý.",
+      "evidence": "[LoanService.cs:128](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV3_TranMyNhung/LT-01/LoanService.cs#L128)"
+    },
+    {
+      "module": "LT-04",
+      "screen": "Lịch sử / in phiếu",
+      "alignment": "Lịch sử theo phiếu/độc giả; trạng thái báo mất tách đã trả; in lại phiếu tồn tại. Tìm/lọc thật và các chứng từ do server cung cấp.",
+      "evidence": "[LoanService.cs:144](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV3_TranMyNhung/LT-01/LoanService.cs#L144)"
+    },
+    {
+      "module": "VP-01",
+      "screen": "Vi phạm / bồi thường",
+      "alignment": "Quá hạn/lịch miễn phạt; cán bộ lập thông báo; đền tiền/đền sách; giá tương đương và hỏng trang chỉ Quản lý xác định. Mẫu biểu không tự lập thêm phiếu thật.",
+      "evidence": "[ViolationService.cs:51](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV3_TranMyNhung/VP-01/ViolationService.cs#L51)"
+    },
+    {
+      "module": "VP-02",
+      "screen": "Thu tiền / biên lai",
+      "alignment": "Chọn các phiếu chưa thu của cùng một người; tiền mặt/chuyển khoản đã đối chiếu, tham chiếu, xác nhận một lần; không tự mở quyền mượn.",
+      "evidence": "[ViolationService.cs:105](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV3_TranMyNhung/VP-01/ViolationService.cs#L105)"
+    },
+    {
+      "module": "VP-03",
+      "screen": "Hủy hiệu lực phiếu",
+      "alignment": "Chỉ Quản lý; cần lý do; phiếu đã thu vẫn được hủy hiệu lực nhưng giữ biên lai và không tự hoàn tiền.",
+      "evidence": "[ViolationService.cs:138](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV3_TranMyNhung/VP-01/ViolationService.cs#L138)"
+    },
+    {
+      "module": "PD-01",
+      "screen": "Phòng đọc",
+      "alignment": "Thẻ trường và chìa khóa; xác nhận bàn giao hai chiều; chặn trùng người/lượt/chìa khóa.",
+      "evidence": "[ReaderServices.cs:19](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV3_TranMyNhung/PD-01/ReaderServices.cs#L19)"
+    },
+    {
+      "module": "PH-01",
+      "screen": "Phản hồi",
+      "alignment": "Độc giả/nhân viên gửi; đánh giá cần tài liệu và điểm 1–5; nhân viên xử lý, độc giả chỉ xem dữ liệu của mình.",
+      "evidence": "[ReaderServices.cs:57](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV3_TranMyNhung/PD-01/ReaderServices.cs#L57)"
+    },
+    {
+      "module": "BC-03",
+      "screen": "Báo cáo lưu thông",
+      "alignment": "Kỳ báo cáo; phân biệt phiếu và chi tiết sách; thực thu không bị trừ khi phiếu đã hủy. Mẫu mới thể hiện tóm tắt; nhóm chỉ tiêu chi tiết phải nối báo cáo thật.",
+      "evidence": "[ReportService.cs:8](https://github.com/Jin01524/LTMMT-ThuVienDAU/blob/276dd3e7714e1c70182f22332216a041a8b07d20/server/Modules/TV3_TranMyNhung/BC-03/ReportService.cs#L8)"
+    }
+  ]
+}

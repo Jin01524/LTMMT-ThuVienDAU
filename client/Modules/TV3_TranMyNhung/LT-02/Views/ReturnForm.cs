@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace ThuVienDAU.Circulation.LT02
 {
-    public class ReturnForm : Form
+    public partial class ReturnForm : StyledForm
     {
         private readonly ReturnService _service;
 
@@ -116,7 +116,7 @@ namespace ThuVienDAU.Circulation.LT02
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Không thể thêm bản trả", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Không thể thêm bản trả", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _txtBarcode.SelectAll();
                 _txtBarcode.Focus();
             }
@@ -151,14 +151,14 @@ namespace ThuVienDAU.Circulation.LT02
                     msg += "\n\nCẢNH BÁO CĂN CỨ VI PHẠM (cần chuyển sang VP-01):\n" + string.Join("\n", lines);
                 }
 
-                MessageBox.Show(this, msg, "Hoàn tất LT-02", MessageBoxButtons.OK,
+                UiDialog.Show(this, msg, "Hoàn tất LT-02", MessageBoxButtons.OK,
                     violations.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
 
                 ResetForm();
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Lỗi xử lý trả sách", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiDialog.Show(this, ex.Message, "Lỗi xử lý trả sách", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 _btnSubmit.Enabled = _returnList.Count > 0;
             }
         }

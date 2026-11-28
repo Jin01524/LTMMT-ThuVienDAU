@@ -1,0 +1,65 @@
+{
+  "projectId": "8155700177663323481",
+  "projectUrl": "https://stitch.withgoogle.com/projects/8155700177663323481",
+  "date": "2026-11-28",
+  "visibility": "PRIVATE",
+  "status": "5 static designs updated with flat white navigation, thin separators, uppercase parent groups and indented children.",
+  "screens": [
+    {
+      "title": "Mượn sách · Thủ thư",
+      "name": "projects/8155700177663323481/screens/16bd12678fcc466f92bce93345c8feeb",
+      "localHtml": "01.html",
+      "localPng": "01.png",
+      "html": "projects/8155700177663323481/files/2496665934578369218",
+      "screenshot": "projects/8155700177663323481/files/2496665934578368656",
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "title": "Trang làm việc · Quản lý",
+      "name": "projects/8155700177663323481/screens/d3fea774731c48969f537ec99236cc39",
+      "localHtml": "02.html",
+      "localPng": "02.png",
+      "html": "projects/8155700177663323481/files/164714119234610300",
+      "screenshot": "projects/8155700177663323481/files/164714119234611282",
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "title": "Biên mục tài liệu",
+      "name": "projects/8155700177663323481/screens/da796efe5d2241d69d2f9ea52c6c5ee3",
+      "localHtml": "03.html",
+      "localPng": "03.png",
+      "html": "projects/8155700177663323481/files/3382049733767781069",
+      "screenshot": "projects/8155700177663323481/files/3382049733767779643",
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "title": "Đăng nhập độc giả · Biên mục",
+      "name": "projects/8155700177663323481/screens/7aa130f8669d42478aeb1ab9d0964b52",
+      "localHtml": "04.html",
+      "localPng": "04.png",
+      "html": "projects/8155700177663323481/files/7110844722769207871",
+      "screenshot": "projects/8155700177663323481/files/7110844722769208173",
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "title": "Kiểm kê kho",
+      "name": "projects/8155700177663323481/screens/11cb7cb2247c499ca940dd776928a48a",
+      "localHtml": "05.html",
+      "localPng": "05.png",
+      "html": "projects/8155700177663323481/files/1084554000587435729",
+      "screenshot": "projects/8155700177663323481/files/1084554000587432639",
+      "width": 1366,
+      "height": 768
+    }
+  ],
+  "theme": "White and #b8240b",
+  "menu": "Text-only, no icons",
+  "repoHead": "276dd3e7714e1c70182f22332216a041a8b07d20",
+  "font": "Roboto, embedded for offline viewing",
+  "logo": "Original user-provided logo, embedded without image edits",
+  "navigation": "Flat white, no rounded menu borders or cards, thin horizontal separators, indented text children, chevrons."
+}

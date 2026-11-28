@@ -3,7 +3,7 @@ using ThuVienDAU.Services;
 
 namespace ThuVienDAU.Forms;
 
-public sealed class AccountProvisionForm : Form
+public sealed partial class AccountProvisionForm : StyledForm
 {
     private readonly AuthenticationService authenticationService;
     private readonly SessionContext sessionContext;
@@ -86,7 +86,7 @@ public sealed class AccountProvisionForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Tài khoản", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, exception.Message, "Tài khoản", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -95,7 +95,7 @@ public sealed class AccountProvisionForm : Form
         if (sessionContext.Current is null) return;
         if (passwordBox.Text != confirmPasswordBox.Text)
         {
-            MessageBox.Show(this, "Mật khẩu xác nhận không khớp.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, "Mật khẩu xác nhận không khớp.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -109,11 +109,11 @@ public sealed class AccountProvisionForm : Form
                 sessionContext.Current.SessionId, usernameBox.Text, passwordBox.Text, role, readerId));
             usernameBox.Clear(); passwordBox.Clear(); confirmPasswordBox.Clear(); readerIdBox.Value = 0;
             await LoadAsync();
-            MessageBox.Show(this, "Cấp tài khoản thành công.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            UiDialog.Show(this, "Cấp tài khoản thành công.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Không cấp được tài khoản", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, exception.Message, "Không cấp được tài khoản", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 }

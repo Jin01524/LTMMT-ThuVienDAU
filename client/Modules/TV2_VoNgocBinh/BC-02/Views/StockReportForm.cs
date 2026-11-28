@@ -1,5 +1,5 @@
 namespace ThuVienDAU.Catalog;
-public sealed class StockReportForm : WorkForm
+public sealed partial class StockReportForm : WorkForm
 {
     private readonly DataGridView grid=Grid();private TableResult? loaded;private string context="";
     private readonly DateTimePicker from=new(){ShowCheckBox=true,Checked=false,Format=DateTimePickerFormat.Short,Width=130},to=new(){ShowCheckBox=true,Checked=false,Format=DateTimePickerFormat.Short,Width=130};

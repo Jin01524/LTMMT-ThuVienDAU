@@ -2,7 +2,7 @@ using ThuVienDAU.Models;
 
 namespace ThuVienDAU.Circulation.LT03;
 
-public sealed class RenewForm : Form
+public sealed partial class RenewForm : StyledForm
 {
     private readonly RenewService service;
     private readonly TextBox keyword = new() { Width = 200, PlaceholderText = "Mã trường / barcode" };
@@ -29,14 +29,14 @@ public sealed class RenewForm : Form
         {
             if (grid.CurrentRow?.DataBoundItem is not RenewableLoanItem item) return;
             save.Enabled = false;
-            try { var result = await service.RenewAsync(new(item.DetailId, newDue.Value.Date, confirmed.Checked, reason.Text)); MessageBox.Show(this, $"Đã gia hạn đến {result.NewDueDate:dd/MM/yyyy}."); await LoadRows(); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Gia hạn", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            try { var result = await service.RenewAsync(new(item.DetailId, newDue.Value.Date, confirmed.Checked, reason.Text)); UiDialog.Show(this, $"Đã gia hạn đến {result.NewDueDate:dd/MM/yyyy}."); await LoadRows(); }
+            catch (Exception ex) { UiDialog.Show(this, ex.Message, "Gia hạn", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             finally { save.Enabled = true; }
         };
     }
     private async Task LoadRows()
     {
         try { grid.DataSource = await service.GetActiveLoansAsync(keyword.Text); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Tải khoản mượn"); }
+        catch (Exception ex) { UiDialog.Show(this, ex.Message, "Tải khoản mượn"); }
     }
 }

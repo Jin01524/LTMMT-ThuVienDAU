@@ -1,5 +1,5 @@
 namespace ThuVienDAU.Catalog;
-public sealed class StocktakeForm : WorkForm
+public sealed partial class StocktakeForm : WorkForm
 {
     private readonly DataGridView rounds=Grid(),details=Grid();private int offset,roundOffset;
     private readonly TextBox name=new(){Width=210,MaxLength=200,PlaceholderText="Tên đợt kiểm kê"};
@@ -22,6 +22,6 @@ public sealed class StocktakeForm : WorkForm
     private void Require(){if(currentId is null)throw new InvalidOperationException("Chọn đợt rồi bấm Xem đợt trước.");}
     private async Task LoadRounds(){Bind(rounds,await Api.CallAsync<TableResult>("TV2_STOCK_LIST",new CatalogQuery("",roundOffset),Session));Status.Text=$"Đợt từ dòng {roundOffset+1}. Chọn dòng và bấm Xem đợt.";}
     private async Task LoadDetail(){Require();var table=await Api.CallAsync<TableResult>("TV2_STOCK_DETAIL",new StocktakeQuery(currentId!.Value,offset),Session);Bind(details,table);Status.Text=$"Đợt {currentId}, từ dòng {offset+1}, {table.Dong.Length} dòng";}
-    private async Task Action(string state){Require();if(MessageBox.Show(this,$"Đổi đợt {currentId} sang {state}?","Kiểm kê",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;await Api.CallAsync<object>("TV2_STOCK_ACTION",new StocktakeAction(currentId!.Value,state),Session);await LoadRounds();await LoadDetail();}
+    private async Task Action(string state){Require();if(UiDialog.Show(this,$"Đổi đợt {currentId} sang {state}?","Kiểm kê",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;await Api.CallAsync<object>("TV2_STOCK_ACTION",new StocktakeAction(currentId!.Value,state),Session);await LoadRounds();await LoadDetail();}
     private async Task Scan(){Require();if(location is null)throw new InvalidOperationException("Chọn dãy kệ/ngăn thực tế trước khi quét.");await Api.CallAsync<object>("TV2_STOCK_SCAN",new StocktakeScan(currentId!.Value,barcode.Text,location.IdViTri,damaged.Checked),Session);barcode.Clear();await LoadDetail();barcode.Focus();}
 }

@@ -12,7 +12,7 @@ using ThuVienDAU.Circulation.BC03;
 
 namespace ThuVienDAU.Circulation;
 
-public sealed class CirculationWorkspaceForm : Form
+public sealed partial class CirculationWorkspaceForm : StyledForm
 {
     public CirculationWorkspaceForm(SessionInfo session)
     {

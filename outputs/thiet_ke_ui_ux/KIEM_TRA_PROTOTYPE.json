@@ -1,0 +1,109 @@
+{
+  "date": "2026-11-28",
+  "repoHead": "276dd3e7714e1c70182f22332216a041a8b07d20",
+  "theme": "White / #b8240b",
+  "scope": "Offline prototype only. Static code comparison, not .NET/TCP/MySQL integration, MARC conformance, printing/scanner certification or staff usability validation.",
+  "results": [
+    {
+      "check": "logo and Roboto offline",
+      "status": "PASS",
+      "result": "{\"fonts\":[{\"familyName\":\"Roboto\",\"postScriptName\":\"Roboto-Bold\",\"isCustomFont\":true,\"glyphCount\":14}],\"logo\":\"Original 288x288 PNG; shown in sidebar and login; menu icons remain absent\"}"
+    },
+    {
+      "check": "module coverage",
+      "status": "PASS",
+      "result": "32 views map to all 27 functional modules; TC-01/TC-02 remain integration/testing work"
+    },
+    {
+      "check": "layouts 1366",
+      "status": "PASS",
+      "result": "76 permitted role/view combinations; no page-level horizontal overflow; menu has no icons"
+    },
+    {
+      "check": "layouts 1280",
+      "status": "PASS",
+      "result": "76 permitted role/view combinations; no page-level horizontal overflow; menu has no icons"
+    },
+    {
+      "check": "layouts 1024",
+      "status": "PASS",
+      "result": "76 permitted role/view combinations; no page-level horizontal overflow; menu has no icons"
+    },
+    {
+      "check": "white and #b8240b theme",
+      "status": "PASS",
+      "result": "{\"theme\":{\"primary\":\"#b8240b\",\"surface\":\"rgb(255, 255, 255)\"},\"contrast\":[{\"name\":\"body\",\"ratio\":13.17},{\"name\":\"muted\",\"ratio\":6.15},{\"name\":\"primary button\",\"ratio\":6.37},{\"name\":\"active menu\",\"ratio\":5.74},{\"name\":\"success\",\"ratio\":6.69},{\"name\":\"warning\",\"ratio\":6.31},{\"name\":\"danger\",\"ratio\":6.37}]}"
+    },
+    {
+      "check": "borrow and renewal",
+      "status": "PASS",
+      "result": "scanner Enter; duplicate cart title rejected; two-title limit; receipt; manual renewal date and attestation"
+    },
+    {
+      "check": "existing active title",
+      "status": "PASS",
+      "result": "a second copy of an already borrowed title is rejected"
+    },
+    {
+      "check": "return/lost",
+      "status": "PASS",
+      "result": "return queue; reported lost closes loan with MAT and reduces active count; history distinguishes lost from returned"
+    },
+    {
+      "check": "permission separation",
+      "status": "PASS",
+      "result": "Biên mục locks login only; manager borrowing controls are separate"
+    },
+    {
+      "check": "DDC/MARC",
+      "status": "PASS",
+      "result": "printed-source confirmation; title confirmation; 24/40 fixed-field lengths; 082 edition and DDC match; editable/reorderable advanced rows; draft clears check status. Not server MARC validation"
+    },
+    {
+      "check": "copy form",
+      "status": "PASS",
+      "result": "loaned copy read-only; title picker retained; ready requires location/call number; condition/date/price fields available"
+    },
+    {
+      "check": "project",
+      "status": "PASS",
+      "result": "existing project title; cohort; performer/advisor list; save before PDF metadata demo; no file content uploaded"
+    },
+    {
+      "check": "stocktake",
+      "status": "PASS",
+      "result": "frozen snapshot excludes loans; start gate; exact location; duplicate rejection; wrong-location/extra/missing outcomes; conflict close gate; cancel/history; missing does not mark book lost"
+    },
+    {
+      "check": "disposal",
+      "status": "PASS",
+      "result": "cataloguer proposal; manager single approve/finalize requiring basis; no separate approved phase; loaned copy blocked"
+    },
+    {
+      "check": "paid violation void",
+      "status": "PASS",
+      "result": "manager may void a paid fine; receipt/collected amount remain; no automatic refund or borrowing unlock"
+    },
+    {
+      "check": "reading room",
+      "status": "PASS",
+      "result": "card/key handover confirmed in both directions; duplicate active entry/key rejected"
+    },
+    {
+      "check": "feedback",
+      "status": "PASS",
+      "result": "reader own scope; rating requires title and score; staff can submit and process"
+    },
+    {
+      "check": "reports/accounts/restore",
+      "status": "PASS",
+      "result": "optional entry-date stock filter + KHAC; five reader types + faculty/major and log tab; five account roles/password confirmation; exact restore phrase includes database name"
+    },
+    {
+      "check": "connection and dirty data",
+      "status": "PASS",
+      "result": "offline/uncertain state blocks submission and retains cart; leaving edited form requires confirmation"
+    }
+  ],
+  "browserErrors": []
+}

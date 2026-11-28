@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace ThuVienDAU.Circulation.PD01
 {
-    public class ReadingRoomForm : Form
+    public partial class ReadingRoomForm : StyledForm
     {
         private readonly ReadingRoomService _service;
 
@@ -134,7 +134,7 @@ namespace ThuVienDAU.Circulation.PD01
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Lỗi tải nhật ký phòng đọc", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Lỗi tải nhật ký phòng đọc", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
@@ -147,14 +147,14 @@ namespace ThuVienDAU.Circulation.PD01
             try
             {
                 _btnScan.Enabled = false;
-                if (MessageBox.Show(this,"Xác nhận đã thực hiện giữ/trả thẻ trường và giao/nhận chìa khóa theo lượt vào/ra?", "Bàn giao tại quầy", MessageBoxButtons.YesNo,MessageBoxIcon.Question) != DialogResult.Yes) return;
+                if (UiDialog.Show(this,"Xác nhận đã thực hiện giữ/trả thẻ trường và giao/nhận chìa khóa theo lượt vào/ra?", "Bàn giao tại quầy", MessageBoxButtons.YesNo,MessageBoxIcon.Question) != DialogResult.Yes) return;
                 var res = await _service.ScanCardCheckInOrOutAsync(_txtCardCode.Text, _txtLocker.Text, _txtNote.Text);
 
                 string title = res.ActionType == "CHECK_IN"
                     ? $"GHI NHẬN VÀO PHÒNG ĐỌC (#{res.VisitId})"
                     : $"GHI NHẬN RA PHÒNG ĐỌC (#{res.VisitId})";
 
-                MessageBox.Show(this,
+                UiDialog.Show(this,
                     $"Độc giả: {res.ReaderName} ({res.ReaderCode}) - {res.ReaderType}\n" +
                     $"Thời điểm: {res.Timestamp:dd/MM/yyyy HH:mm:ss}\n\n" +
                     res.ReminderMessage,
@@ -168,7 +168,7 @@ namespace ThuVienDAU.Circulation.PD01
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Không thể ghi nhận lượt vào/ra", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Không thể ghi nhận lượt vào/ra", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _txtCardCode.SelectAll();
                 _txtCardCode.Focus();
             }

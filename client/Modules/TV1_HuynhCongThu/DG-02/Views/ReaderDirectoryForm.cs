@@ -3,7 +3,7 @@ using ThuVienDAU.Services;
 
 namespace ThuVienDAU.Forms;
 
-public sealed class ReaderDirectoryForm : Form
+public sealed partial class ReaderDirectoryForm : StyledForm
 {
     private readonly ReaderDirectoryService readerService;
     private readonly SessionContext sessionContext;
@@ -80,13 +80,13 @@ public sealed class ReaderDirectoryForm : Form
             grid.DataSource = readers.ToList();
             if (readers.Count == 0)
             {
-                MessageBox.Show(this, "Không tìm thấy độc giả phù hợp.", "Tra cứu độc giả",
+                UiDialog.Show(this, "Không tìm thấy độc giả phù hợp.", "Tra cứu độc giả",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Tra cứu độc giả",
+            UiDialog.Show(this, exception.Message, "Tra cứu độc giả",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
@@ -96,18 +96,18 @@ public sealed class ReaderDirectoryForm : Form
         var session = sessionContext.Current;
         if (session is null || grid.CurrentRow?.DataBoundItem is not ReaderProfile reader)
         {
-            MessageBox.Show(this, "Chọn hồ sơ độc giả trước.", "Quyền mượn",
+            UiDialog.Show(this, "Chọn hồ sơ độc giả trước.", "Quyền mượn",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         if (string.IsNullOrWhiteSpace(reasonBox.Text))
         {
-            MessageBox.Show(this, "Phải nhập lý do thao tác.", "Quyền mượn",
+            UiDialog.Show(this, "Phải nhập lý do thao tác.", "Quyền mượn",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         var action = canBorrow ? "mở" : "khóa";
-        if (MessageBox.Show(this, $"Xác nhận {action} quyền mượn của {reader.Name} ({reader.SchoolId})?",
+        if (UiDialog.Show(this, $"Xác nhận {action} quyền mượn của {reader.Name} ({reader.SchoolId})?",
                 "Xác nhận thao tác", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
         {
             return;
@@ -122,7 +122,7 @@ public sealed class ReaderDirectoryForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Không cập nhật được quyền mượn",
+            UiDialog.Show(this, exception.Message, "Không cập nhật được quyền mượn",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }

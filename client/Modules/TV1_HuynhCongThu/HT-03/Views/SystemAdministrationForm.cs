@@ -4,7 +4,7 @@ using ThuVienDAU.Services;
 
 namespace ThuVienDAU.Forms;
 
-public sealed class SystemAdministrationForm : Form
+public sealed partial class SystemAdministrationForm : StyledForm
 {
     private readonly SystemAdministrationClientService service;
     private readonly SessionContext sessionContext;
@@ -79,7 +79,7 @@ public sealed class SystemAdministrationForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Cấu hình", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, exception.Message, "Cấu hình", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -96,7 +96,7 @@ public sealed class SystemAdministrationForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Nhật ký", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, exception.Message, "Nhật ký", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 }

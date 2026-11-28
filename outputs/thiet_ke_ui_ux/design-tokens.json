@@ -1,0 +1,74 @@
+{
+  "name": "ThuVienDAU",
+  "date": "2026-11-28",
+  "colors": {
+    "ink": "#302622",
+    "text": "#352F2C",
+    "muted": "#68605C",
+    "primary": "#B8240B",
+    "canvas": "#FAF9F8",
+    "surface": "#FFFFFF",
+    "inputBorder": "#95857D",
+    "focus": "#862008",
+    "successText": "#21603F",
+    "successBackground": "#EAF5ED",
+    "warningText": "#805000",
+    "warningBackground": "#FFF5DC",
+    "dangerText": "#A72828",
+    "dangerBackground": "#FFF0EE",
+    "primaryHover": "#941C08",
+    "primaryTint": "#FFF0EB"
+  },
+  "typography": {
+    "nativeFont": "Roboto",
+    "nativeBodyProposal": "11 pt Roboto; package/install font and verify actual DPI when applying to WinForms",
+    "prototypeBody": "15 px",
+    "prototypeTable": "14 px",
+    "pageTitle": "24 px",
+    "sectionTitle": "17 px",
+    "prototypeFont": "Roboto",
+    "fontAsset": "assets/fonts/Roboto-Vietnamese.woff2"
+  },
+  "layout": {
+    "sidebarWidth": 256,
+    "sidebarCompactWidth": 224,
+    "headerHeight": 82,
+    "controlHeight": 40,
+    "inputHeight": 42,
+    "tableRowHeight": 44,
+    "panelPadding": 19,
+    "panelGap": 16,
+    "cornerRadius": 6
+  },
+  "states": [
+    "empty",
+    "ready",
+    "loading",
+    "dirty",
+    "validation-error",
+    "permission-denied",
+    "offline",
+    "outcome-unknown",
+    "success"
+  ],
+  "note": "Design targets, not an assertion of full native accessibility or WCAG certification. CSS pixels and WinForms logical pixels must be mapped and tested.",
+  "theme": "White and #b8240b, requested by user on 2026-11-28; semantic status colors remain separate.",
+  "branding": {
+    "logoAsset": "assets/logo-dau.png",
+    "logoSource": "User attachment, unchanged PNG",
+    "sidebarLogoSize": 48,
+    "compactSidebarLogoSize": 42,
+    "loginLogoSize": 112
+  },
+  "navigation": {
+    "structure": "Flat parent rows with thin horizontal separators and indented child lists",
+    "parentBackground": "#FFFFFF",
+    "parentTextCase": "uppercase",
+    "childIndent": 16,
+    "childConnector": "none",
+    "cornerRadius": 0,
+    "containerOutline": "none",
+    "selectedItem": "Red text on white, no box or rounded background",
+    "expandIndicator": "Small chevron only; no decorative module icons"
+  }
+}

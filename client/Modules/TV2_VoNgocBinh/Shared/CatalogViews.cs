@@ -1,7 +1,7 @@
 using System.Net.Sockets;
 using System.Text.Json;
 namespace ThuVienDAU.Catalog;
-public sealed class CatalogWorkspaceForm : Form
+public sealed partial class CatalogWorkspaceForm : StyledForm
 {
     public CatalogWorkspaceForm(ThuVienDAU.Models.SessionInfo? session=null)
     {
@@ -18,13 +18,13 @@ public sealed class CatalogWorkspaceForm : Form
         foreach(var (name,create) in modules)
         {
             var button=new Button { Text=name,Width=620,Height=44 };
-            button.Click+=(_,_)=> { if(string.IsNullOrWhiteSpace(token.Text)) { MessageBox.Show(this,"Nhập phiên Biên mục trước.");return; } using var form=create(token.Text.Trim()); form.ShowDialog(this); };
+            button.Click+=(_,_)=> { if(string.IsNullOrWhiteSpace(token.Text)) { UiDialog.Show(this,"Nhập phiên Biên mục trước.");return; } using var form=create(token.Text.Trim()); form.ShowDialog(this); };
             layout.Controls.Add(button);
         }
         Controls.Add(layout);
     }
 }
-public abstract class CatalogListForm<T> : Form where T : class
+public abstract class CatalogListForm<T> : StyledForm where T : class
 {
     protected readonly CatalogClientController Controller=new();
     protected readonly string Session;
@@ -43,7 +43,7 @@ public abstract class CatalogListForm<T> : Form where T : class
         var search=new Button { Text="Tìm / tải lại",AutoSize=true };var add=new Button { Text="Thêm mới",AutoSize=true };var edit=new Button { Text="Xem / sửa",AutoSize=true };
         toolbar.Controls.AddRange(new Control[]{query,search,add,edit,previous,next});
         search.Click+=async(_,_)=>{offset=0;await LoadRows();}; previous.Click+=async(_,_)=>{offset=Math.Max(0,offset-100);await LoadRows();}; next.Click+=async(_,_)=>{offset+=100;await LoadRows();};
-        add.Click+=async(_,_)=>await EditAndSave(null); edit.Click+=async(_,_)=>{if(Grid.CurrentRow?.DataBoundItem is T row) await EditAndSave(row);else MessageBox.Show(this,"Chọn một dòng để xem/sửa.");};
+        add.Click+=async(_,_)=>await EditAndSave(null); edit.Click+=async(_,_)=>{if(Grid.CurrentRow?.DataBoundItem is T row) await EditAndSave(row);else UiDialog.Show(this,"Chọn một dòng để xem/sửa.");};
         Grid.CellDoubleClick+=async(_,e)=>{ if(e.RowIndex>=0) await EditAndSave(Grid.Rows[e.RowIndex].DataBoundItem as T); };
         query.KeyDown+=async(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;offset=0;await LoadRows();}};
         Body.Controls.Add(Grid);Controls.Add(Body);Controls.Add(toolbar);Controls.Add(new Panel { Dock=DockStyle.Bottom,Height=36,Controls={status} });
@@ -54,6 +54,7 @@ public abstract class CatalogListForm<T> : Form where T : class
         };
         Shown+=async(_,_)=>await LoadRows();
     }
+    protected override void ConfigureWorkspace() => NativeLayouts.Configure(this, "catalog-list", new Dictionary<string,Control>{{"Grid",Grid},{"query",query},{"toolbar",toolbar},{"status",status}});
     protected abstract T? EditItem(T? item);
     protected virtual void Loaded(T[] rows) { }
     private async Task LoadRows()
@@ -72,46 +73,58 @@ public abstract class CatalogListForm<T> : Form where T : class
         finally { SetBusy(false); }
         if(!IsDisposed) await LoadRows();
     }
-    private void ShowError(Exception ex) { if(!IsDisposed) MessageBox.Show(this,ex is OperationCanceledException ? "Hết thời gian chờ server. Tải lại để kiểm tra trước khi lưu lại." : ex is SocketException ? "Không kết nối được server TCP. Kiểm tra địa chỉ/cổng." : ex.Message,"Biên mục",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
-    private void SetBusy(bool value) { busy=value;if(IsDisposed)return;toolbar.Enabled=!value;Grid.Enabled=!value;UseWaitCursor=value; }
+    private void ShowError(Exception ex) { if(!IsDisposed) UiDialog.Show(this,ex is OperationCanceledException ? "Hết thời gian chờ server. Tải lại để kiểm tra trước khi lưu lại." : ex is SocketException ? "Không kết nối được server TCP. Kiểm tra địa chỉ/cổng." : ex.Message,"Biên mục",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
+    private void SetBusy(bool value) { busy=value;if(IsDisposed)return;toolbar.Enabled=!value;Grid.Enabled=!value;Enabled=!value;UseWaitCursor=value; }
 }
-public sealed class CatalogEditor : Form
+public sealed partial class CatalogEditor : StyledForm
 {
-    private readonly TableLayoutPanel fields=new() { Dock=DockStyle.Fill,AutoScroll=true,Padding=new Padding(16),ColumnCount=2 };
+    private readonly UiStack fields=new(){Gap=16};
+    private readonly List<Control> inputs=[];
     public CatalogEditor(string title)
     {
-        Text=title;Size=new Size(700,600);MinimumSize=new Size(620,480);StartPosition=FormStartPosition.CenterParent;Font=new Font("Segoe UI",10);
-        fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,210));fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        var buttons=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=55,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(8) };
-        var save=new Button { Text="Lưu",DialogResult=DialogResult.OK,Width=100,Height=34 };var cancel=new Button { Text="Hủy",DialogResult=DialogResult.Cancel,Width=100,Height=34 };buttons.Controls.AddRange(new Control[]{cancel,save});AcceptButton=save;CancelButton=cancel;Controls.Add(fields);Controls.Add(buttons);
+        Text=title;ClientSize=UiTheme.Size(840,650);MinimumSize=UiTheme.Size(700,520);StartPosition=FormStartPosition.CenterParent;
+        var save=Ui.Button("Lưu",()=>DialogResult=DialogResult.OK,true);save.DialogResult=DialogResult.OK;
+        var cancel=Ui.Button("Quay lại",()=>DialogResult=DialogResult.Cancel);cancel.DialogResult=DialogResult.Cancel;
+        var content=Ui.Card(title,fields);Padding=UiTheme.Insets(22);
+        Ui.Page(this,"Các trường có dấu * hoặc được yêu cầu trong thông báo cần nhập đầy đủ trước khi lưu.",content,Ui.Footer("Kiểm tra thông tin trước khi xác nhận.",cancel,save));
+        AcceptButton=save;CancelButton=cancel;
     }
     public void ValidateOnSave(Func<string?> validate)
     {
-        FormClosing+=(_,e)=> { if(DialogResult!=DialogResult.OK)return;var error=validate();if(error is not null){e.Cancel=true;DialogResult=DialogResult.None;MessageBox.Show(this,error,"Kiểm tra dữ liệu",MessageBoxButtons.OK,MessageBoxIcon.Warning);} };
+        FormClosing+=(_,e)=>{if(DialogResult!=DialogResult.OK)return;var error=validate();if(error is null)return;e.Cancel=true;DialogResult=DialogResult.None;UiDialog.Show(this,error,"Kiểm tra dữ liệu",MessageBoxButtons.OK,MessageBoxIcon.Warning);};
     }
     public TextBox Picker(string label,string text,Action<TextBox> choose,Action<TextBox>? clear=null)
     {
-        var box=new TextBox { Text=text,ReadOnly=true,Width=250 };var button=new Button { Text="Chọn",Width=65,Height=29 };
-        var panel=new FlowLayoutPanel { Dock=DockStyle.Fill,AutoSize=true,WrapContents=true };panel.Controls.AddRange(new Control[]{box,button});button.Click+=(_,_)=>choose(box);
-        if(clear is not null){var reset=new Button { Text="Bỏ",Width=50,Height=29 };reset.Click+=(_,_)=>clear(box);panel.Controls.Add(reset);}
-        Add(label,panel);return box;
+        var box=new TextBox{Text=text,ReadOnly=true};var pick=Ui.Button("Chọn",()=>choose(box));
+        var buttons=new List<Button>{pick};if(clear is not null)buttons.Add(Ui.Button("Bỏ",()=>clear(box)));
+        AddView(new UiInputRow(Ui.Field(label,box),buttons.ToArray()));return box;
     }
     public ComboBox LabeledChoice(string label,string value,Dictionary<string,string> values)
     {
-        var choices=values.Select(x=>new CatalogChoice(x.Key,x.Value)).ToArray();var input=new ComboBox { Dock=DockStyle.Fill,DropDownStyle=ComboBoxStyle.DropDownList };input.Items.AddRange(choices);input.SelectedItem=choices.First(x=>x.Code==value);Add(label,input);return input;
+        var choices=values.Select(x=>new CatalogChoice(x.Key,x.Value)).ToArray();var input=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList};input.Items.AddRange(choices);input.SelectedItem=choices.First(x=>x.Code==value);AddView(Ui.Field(label,input));return input;
     }
     public DateTimePicker DateField(string label,DateOnly? value)
     {
-        var input=new DateTimePicker { Format=DateTimePickerFormat.Custom,CustomFormat="dd/MM/yyyy",ShowCheckBox=true,Value=value?.ToDateTime(TimeOnly.MinValue)??DateTime.Today,Checked=value.HasValue,Dock=DockStyle.Fill };Add(label,input);return input;
+        var input=new DateTimePicker{Format=DateTimePickerFormat.Custom,CustomFormat="dd/MM/yyyy",ShowCheckBox=true,Value=value?.ToDateTime(TimeOnly.MinValue)??DateTime.Today,Checked=value.HasValue};AddView(Ui.Field(label,input));return input;
     }
     public TextBox TextField(string label,string? value,int max,bool readOnly=false)
-    { var input=new TextBox { Text=value??"",MaxLength=max,ReadOnly=readOnly,Dock=DockStyle.Fill };Add(label,input);return input; }
+    {var input=new TextBox{Text=value??"",MaxLength=max,ReadOnly=readOnly};AddView(Ui.Field(label,input));return input;}
     public ComboBox Choice(string label,string value,params string[] values)
-    { var c=new ComboBox { Dock=DockStyle.Fill,DropDownStyle=ComboBoxStyle.DropDownList };c.Items.AddRange(values);c.SelectedItem=value;Add(label,c);return c; }
-    public CheckBox Check(string label,bool value) { var c=new CheckBox { Checked=value,Dock=DockStyle.Fill };Add(label,c);return c; }
-    public void Hint(string text) { var label=new Label { Text=text,AutoSize=true,MaximumSize=new Size(420,0) };Add("Lưu ý",label); }
-    private void Add(string label,Control input)
-    { var row=fields.RowCount++;fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));fields.Controls.Add(new Label { Text=label,AutoSize=true,Padding=new Padding(0,5,0,10) },0,row);input.Margin=new Padding(3,5,3,10);fields.Controls.Add(input,1,row); }
+    {var input=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList};input.Items.AddRange(values);input.SelectedItem=value;AddView(Ui.Field(label,input));return input;}
+    public CheckBox Check(string label,bool value){var input=new CheckBox{Text=label,Checked=value,AutoSize=false,Height=UiTheme.Px(44)};AddView(input);return input;}
+    public void Hint(string text)=>AddView(Ui.Note(text,"warn"));
+    private void AddView(Control input)
+    {
+        inputs.Add(input);foreach(var field in inputs)field.Parent=null;
+        var old=fields.Controls.Cast<Control>().ToArray();fields.Controls.Clear();foreach(var row in old)row.Dispose();
+        for(int i=0;i<inputs.Count;)
+        {
+            if(i+1<inputs.Count && inputs[i] is (UiField or UiInputRow) && inputs[i+1] is (UiField or UiInputRow))
+            { fields.Controls.Add(new UiColumns(inputs[i],inputs[i+1])); i+=2; }
+            else { fields.Controls.Add(inputs[i]); i++; }
+        }
+        fields.PerformLayout();
+    }
 }
 
 public sealed record CatalogChoice(string Code,string Label) { public override string ToString()=>Label; }

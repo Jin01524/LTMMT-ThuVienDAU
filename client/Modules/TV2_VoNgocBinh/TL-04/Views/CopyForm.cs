@@ -20,7 +20,7 @@ public sealed class CopyForm : CatalogListForm<CopyItem>
     }
     protected override CopyItem? EditItem(CopyItem? item)
     {
-        if(item is not null && !new[]{"DANG_XU_LY","SAN_SANG","HU_HONG"}.Contains(item.TrangThai)){MessageBox.Show(this,"Bản sách đang mượn, mất/thất lạc hoặc thanh lý: xem trên danh sách; xử lý tại phân hệ tương ứng.");return null;}
+        if(item is not null && !new[]{"DANG_XU_LY","SAN_SANG","HU_HONG"}.Contains(item.TrangThai)){UiDialog.Show(this,"Bản sách đang mượn, mất/thất lạc hoặc thanh lý: xem trên danh sách; xử lý tại phân hệ tương ứng.");return null;}
         using var editor=new CatalogEditor(item is null?"Thêm bản sách":"Sửa bản sách · "+item.SoDangKyCaBiet){Height=740,Width=800};
         var titleId=item?.IdDauTaiLieu??0;int? locationId=item?.IdViTri;
         if(item is not null)editor.TextField("Đầu tài liệu",item.NhanDe,500,true);

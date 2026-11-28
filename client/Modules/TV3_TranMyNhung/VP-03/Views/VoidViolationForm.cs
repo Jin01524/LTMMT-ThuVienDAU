@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace ThuVienDAU.Circulation.VP03
 {
-    public class VoidViolationForm : Form
+    public partial class VoidViolationForm : StyledForm
     {
         private readonly VoidViolationService _service;
 
@@ -113,7 +113,7 @@ namespace ThuVienDAU.Circulation.VP03
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Lỗi tải danh sách vi phạm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Lỗi tải danh sách vi phạm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
@@ -138,7 +138,7 @@ namespace ThuVienDAU.Circulation.VP03
                 ? $"Phiếu phạt #{selected.ViolationId} ĐÃ THU TIỀN (Chứng từ PhieuThu #{selected.ReceiptId.Value}).\nKhi hủy hiệu lực, hệ thống vẫn GIỮ NGUYÊN chứng từ tiền đã thu và ghi nhật ký đối soát.\n\nBạn có chắc chắn muốn tiếp tục?"
                 : $"Bạn có chắc chắn muốn hủy hiệu lực phiếu phạt #{selected.ViolationId} ({selected.Amount:N0} đ) của độc giả {selected.ReaderName}?";
 
-            if (MessageBox.Show(this, warn, "Xác nhận hủy hiệu lực", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            if (UiDialog.Show(this, warn, "Xác nhận hủy hiệu lực", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
             try
@@ -158,7 +158,7 @@ namespace ThuVienDAU.Circulation.VP03
                     : "";
                 string unlockNote = "\nQuyền mượn giữ nguyên; Quản lý thư viện quyết định mở riêng sau khi kiểm tra điều kiện.";
 
-                MessageBox.Show(this,
+                UiDialog.Show(this,
                     $"Đã hủy hiệu lực phiếu phạt #{res.ViolationId} thành công!\n" +
                     $"Người duyệt hủy: {res.ManagerName} | Thời gian: {res.VoidedAt:dd/MM/yyyy HH:mm}\n" +
                     $"Lý do đã lưu nhật ký: {res.Reason}" + receiptNote + unlockNote,
@@ -169,7 +169,7 @@ namespace ThuVienDAU.Circulation.VP03
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Không thể hủy hiệu lực", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiDialog.Show(this, ex.Message, "Không thể hủy hiệu lực", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 UpdateVoidButton();
             }
         }

@@ -9,6 +9,7 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
+        Application.SetDefaultFont(UiTheme.Font());
         var transport=new TcpCommandClient();var sessions=new SessionContext();var authentication=new AuthenticationService(transport);
         using var login=new LoginForm(authentication,sessions);
         if(login.ShowDialog()!=DialogResult.OK||sessions.Current is null)return;

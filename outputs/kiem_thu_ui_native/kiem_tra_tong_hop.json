@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-28",
+  "branch": "feature/UI-UX-ThuVienDAU",
+  "base": "276dd3e7714e1c70182f22332216a041a8b07d20",
+  "nativeRender": {
+    "pagesInManagerRun": 29,
+    "rolesChecked": 5,
+    "logicalSizes": [
+      "1366x768",
+      "1280x720",
+      "1024x650"
+    ],
+    "systemDpiPercent": 125,
+    "startupApiLoadingSuppressed": true
+  },
+  "nativeInteractions": {
+    "transport": "Actual length-prefixed TCP client against an isolated loopback fixture",
+    "flows": [
+      "reader lookup, add 2 books, remove 1, submit, preview, reset",
+      "DDC select and save with revision and printed-source verification",
+      "MARC common field save retaining fixed spaces and repeated fields"
+    ],
+    "syntheticDataOnly": true
+  },
+  "backendIntegration": {
+    "TV1": "38 server checks and 27 actual client service checks passed",
+    "TV2": "All DB/TCP integration cases passed; 186 PASS lines including suite summary",
+    "TV3": "188 checks passed",
+    "database": "Separate mysqld data directories and random loopback ports; production configuration untouched"
+  },
+  "otherChecks": {
+    "TCP": 21,
+    "TV2Client": 20,
+    "TV1ParserMaintenance": 6,
+    "TV3Client": "Role, form construction and receipt render suite passed",
+    "prototypeGroups": 20,
+    "stitchStaticScreens": 5
+  },
+  "limits": [
+    "No claim of pixel-level percentage match",
+    "No real librarian usability session",
+    "No physical scanner/printer test",
+    "No separate multi-computer LAN acceptance",
+    "Native render cases suppress startup API loading; backend and selected native interaction suites run separately"
+  ]
+}
