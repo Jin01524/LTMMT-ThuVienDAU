@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace ThuVienDAU.Circulation.PH01
 {
-    public class FeedbackForm : Form
+    public partial class FeedbackForm : StyledForm
     {
         private readonly FeedbackService _service;
 
@@ -175,7 +175,7 @@ namespace ThuVienDAU.Circulation.PH01
                     ? "\n(Lưu ý: Đề xuất bổ sung sách đã được ghi nhận cho bộ phận bổ sung, không phải phiếu đặt trước mượn sách)."
                     : "";
 
-                MessageBox.Show(this, $"Đã gửi phản hồi #{newId} thành công!" + extra, "Hoàn tất gửi PH-01", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiDialog.Show(this, $"Đã gửi phản hồi #{newId} thành công!" + extra, "Hoàn tất gửi PH-01", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 _txtSubject.Clear();
                 _txtContent.Clear();
@@ -184,7 +184,7 @@ namespace ThuVienDAU.Circulation.PH01
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Không thể gửi phản hồi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Không thể gửi phản hồi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
@@ -228,7 +228,7 @@ namespace ThuVienDAU.Circulation.PH01
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Lỗi tải phản hồi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Lỗi tải phản hồi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
@@ -253,14 +253,14 @@ namespace ThuVienDAU.Circulation.PH01
                 };
 
                 string staffName = await _service.ProcessFeedbackAsync(req);
-                MessageBox.Show(this, $"Cán bộ {staffName} đã cập nhật xử lý cho phản hồi #{selected.FeedbackId}!", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiDialog.Show(this, $"Cán bộ {staffName} đã cập nhật xử lý cho phản hồi #{selected.FeedbackId}!", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 _txtReply.Clear();
                 await LoadDataAsync();
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Lỗi xử lý phản hồi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiDialog.Show(this, ex.Message, "Lỗi xử lý phản hồi", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 _btnProcess.Enabled = true;
             }
         }

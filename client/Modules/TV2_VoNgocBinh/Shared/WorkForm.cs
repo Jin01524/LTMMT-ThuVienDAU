@@ -3,7 +3,7 @@ using System.Text;
 using System.Net.Sockets;
 using System.Text.Json;
 namespace ThuVienDAU.Catalog;
-public class WorkForm : Form
+public partial class WorkForm : StyledForm
 {
     protected readonly CatalogClientController Api=new();
     protected readonly string Session;
@@ -22,10 +22,10 @@ public class WorkForm : Form
     }
     protected async Task Run(Func<Task> action)
     {
-        if(busy)return;busy=true;Bar.Enabled=false;Content.Enabled=false;UseWaitCursor=true;
+        if(busy)return;busy=true;Bar.Enabled=false;Content.Enabled=false;Enabled=false;UseWaitCursor=true;
         try{await action();}
-        catch(Exception ex) when(ex is InvalidOperationException or IOException or SocketException or JsonException or OperationCanceledException or ArgumentException or UnauthorizedAccessException){if(!IsDisposed){Status.Text="Thao tác chưa hoàn tất";MessageBox.Show(this,ex is OperationCanceledException?"Hết thời gian chờ. Tải lại để kiểm tra kết quả trước khi thử lại.":ex.Message,"Thư viện",MessageBoxButtons.OK,MessageBoxIcon.Warning);}}
-        finally{busy=false;if(!IsDisposed){Bar.Enabled=true;Content.Enabled=true;UseWaitCursor=false;}}
+        catch(Exception ex) when(ex is InvalidOperationException or IOException or SocketException or JsonException or OperationCanceledException or ArgumentException or UnauthorizedAccessException){if(!IsDisposed){Status.Text="Thao tác chưa hoàn tất";UiDialog.Show(this,ex is OperationCanceledException?"Hết thời gian chờ. Tải lại để kiểm tra kết quả trước khi thử lại.":ex.Message,"Thư viện",MessageBoxButtons.OK,MessageBoxIcon.Warning);}}
+        finally{busy=false;if(!IsDisposed){Bar.Enabled=true;Content.Enabled=true;Enabled=true;UseWaitCursor=false;}}
     }
     protected static DataGridView Grid(bool editable=false)=>new(){Dock=DockStyle.Fill,ReadOnly=!editable,AllowUserToAddRows=false,AllowUserToDeleteRows=editable,AutoGenerateColumns=true,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.DisplayedCells,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false};
     protected static void Bind(DataGridView grid,TableResult result)

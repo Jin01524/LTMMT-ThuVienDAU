@@ -1,0 +1,30 @@
+{
+  "date": "2026-11-28",
+  "scope": "Offline prototype navigation only",
+  "status": "PASS",
+  "hierarchy": {
+    "parentX": 0,
+    "childX": 0,
+    "parentBackground": "rgb(255, 255, 255)",
+    "childBackground": "rgb(255, 255, 255)",
+    "parentSize": "13px",
+    "childSize": "14px",
+    "parentWeight": "500",
+    "childCount": 7,
+    "rail": "0px",
+    "radius": "0px",
+    "parentPadding": "16px",
+    "childPadding": "32px",
+    "parentBorder": "0px"
+  },
+  "checks": [
+    "Flat white parent groups with thin horizontal separators",
+    "Semantic ul/li child lists",
+    "Child label padding exceeds parent label padding",
+    "No rounded menu corners, outlines, vertical rails or module icons",
+    "Expanded/collapsed state survives form rendering",
+    "Enter toggles groups via native summary",
+    "Deep title edit highlights its parent navigation item",
+    "No document horizontal overflow at 1366,1280,1024"
+  ]
+}

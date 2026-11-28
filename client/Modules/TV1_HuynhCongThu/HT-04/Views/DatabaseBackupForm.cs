@@ -3,7 +3,7 @@ using ThuVienDAU.Services;
 
 namespace ThuVienDAU.Forms;
 
-public sealed class DatabaseBackupForm : Form
+public sealed partial class DatabaseBackupForm : StyledForm
 {
     private readonly DatabaseBackupClientService service;
     private readonly SessionContext sessionContext;
@@ -73,7 +73,7 @@ public sealed class DatabaseBackupForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Không tải được danh sách sao lưu", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            UiDialog.Show(this, exception.Message, "Không tải được danh sách sao lưu", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -85,13 +85,13 @@ public sealed class DatabaseBackupForm : Form
         try
         {
             var backup = await service.CreateAsync(session.SessionId);
-            MessageBox.Show(this, $"Đã tạo bản sao lưu {backup.BackupId} trên server. Bao gồm {backup.AttachmentCount} PDF.",
+            UiDialog.Show(this, $"Đã tạo bản sao lưu {backup.BackupId} trên server. Bao gồm {backup.AttachmentCount} PDF.",
                 "Sao lưu hoàn tất", MessageBoxButtons.OK, MessageBoxIcon.Information);
             await LoadBackupsAsync();
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Không tạo được bản sao lưu", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            UiDialog.Show(this, exception.Message, "Không tạo được bản sao lưu", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally { createButton.Enabled = true; }
     }
@@ -101,7 +101,7 @@ public sealed class DatabaseBackupForm : Form
         var session = sessionContext.Current;
         if (session is null || backupsList.SelectedIndex < 0) return;
         var selected = backups[backupsList.SelectedIndex];
-        if (MessageBox.Show(this,
+        if (UiDialog.Show(this,
                 $"CẢNH BÁO: thao tác sẽ thay thế dữ liệu trong CSDL {database} và các PDF hiện tại bằng bản đã chọn. Server tạo thêm một bản an toàn trước khi phục hồi. Tiếp tục?",
                 "Xác nhận phục hồi dữ liệu", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         var expected = "PHUC_HOI " + database;
@@ -111,7 +111,7 @@ public sealed class DatabaseBackupForm : Form
         try
         {
             var result = await service.RestoreAsync(session.SessionId, new RestoreBackupRequest(selected.BackupId, confirmation));
-            MessageBox.Show(this,
+            UiDialog.Show(this,
                 $"Đã phục hồi {result.RestoredBackupId}. Bản an toàn trước phục hồi: {result.SafetyBackupId}. Ứng dụng sẽ đóng; hãy đăng nhập lại.",
                 "Phục hồi hoàn tất", MessageBoxButtons.OK, MessageBoxIcon.Information);
             DialogResult = DialogResult.OK;
@@ -119,14 +119,14 @@ public sealed class DatabaseBackupForm : Form
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "Không hoàn tất phục hồi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            UiDialog.Show(this, exception.Message, "Không hoàn tất phục hồi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             restoreButton.Enabled = true;
         }
     }
 
     private string? AskForConfirmation(string expected)
     {
-        using var dialog = new Form
+        using var dialog = new StyledForm
         {
             Text = "Xác nhận thao tác phá hủy dữ liệu",
             StartPosition = FormStartPosition.CenterParent,

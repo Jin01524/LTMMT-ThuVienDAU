@@ -1,7 +1,7 @@
 using System.Drawing.Printing;
 using System.ComponentModel;
 namespace ThuVienDAU.Catalog;
-public sealed class LabelForm : WorkForm
+public sealed partial class LabelForm : WorkForm
 {
     private readonly BindingList<CopyItem> copies=new();private readonly DataGridView grid=Grid();
     public LabelForm(string session):base(session,"TL-07 · In barcode và nhãn gáy")

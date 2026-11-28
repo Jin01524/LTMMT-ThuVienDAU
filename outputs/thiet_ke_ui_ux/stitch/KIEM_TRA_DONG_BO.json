@@ -1,0 +1,57 @@
+{
+  "date": "2026-11-28",
+  "scope": "5 previously approved static HTML designs and PNGs only. Flat navigation update; no app.js, C# source or real data.",
+  "checks": [
+    {
+      "screen": "projects/8155700177663323481/screens/16bd12678fcc466f92bce93345c8feeb",
+      "flatMenu": true,
+      "nestedLists": true,
+      "robotoEmbedded": true,
+      "logoEmbedded": true,
+      "noScripts": true,
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "screen": "projects/8155700177663323481/screens/d3fea774731c48969f537ec99236cc39",
+      "flatMenu": true,
+      "nestedLists": true,
+      "robotoEmbedded": true,
+      "logoEmbedded": true,
+      "noScripts": true,
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "screen": "projects/8155700177663323481/screens/da796efe5d2241d69d2f9ea52c6c5ee3",
+      "flatMenu": true,
+      "nestedLists": true,
+      "robotoEmbedded": true,
+      "logoEmbedded": true,
+      "noScripts": true,
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "screen": "projects/8155700177663323481/screens/7aa130f8669d42478aeb1ab9d0964b52",
+      "flatMenu": true,
+      "nestedLists": true,
+      "robotoEmbedded": true,
+      "logoEmbedded": true,
+      "noScripts": true,
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "screen": "projects/8155700177663323481/screens/11cb7cb2247c499ca940dd776928a48a",
+      "flatMenu": true,
+      "nestedLists": true,
+      "robotoEmbedded": true,
+      "logoEmbedded": true,
+      "noScripts": true,
+      "width": 1366,
+      "height": 768
+    }
+  ],
+  "notes": "PNG files verified at 1366x768. Resource dimensions may retain old generation metadata."
+}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thư viện DAU · Bản mẫu UI/UX</title>
+  <link rel="icon" type="image/png" href="assets/logo-dau.png">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="review-bar" aria-label="Điều khiển xem bản mẫu, không thuộc ứng dụng thật">
+    <span><strong>BẢN MẪU UI/UX</strong> · Dữ liệu giả lập, không kết nối hệ thống thật</span>
+    <label>Xem vai trò <select id="role-select"><option value="THU_THU">Thủ thư</option><option value="BIEN_MUC">Biên mục</option><option value="QUAN_LY_THU_VIEN">Quản lý thư viện</option><option value="QUAN_TRI">Quản trị hệ thống</option><option value="DOC_GIA">Độc giả</option></select></label>
+    <label>Tình huống <select id="connection-select"><option value="online">Kết nối bình thường</option><option value="offline">Mất kết nối</option><option value="unknown">Chưa xác nhận giao dịch</option><option value="inventory-conflict">Kiểm kê có khoản mượn mới</option></select></label>
+    <button id="reset-demo" class="review-reset">Đặt lại bản mẫu</button>
+  </div>
+  <a class="skip-link" href="#workspace">Đến nội dung chính</a>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a href="#home" class="brand" data-nav="home"><img class="brand-logo" src="assets/logo-dau.png" alt="Logo Đại học Kiến trúc Đà Nẵng" width="48" height="48"><span><strong>Thư viện DAU</strong><small>Đại học Kiến trúc Đà Nẵng</small></span></a>
+      <nav id="navigation" aria-label="Chức năng theo vai trò"></nav>
+      <div class="side-bottom"><button data-nav="help">Hướng dẫn sử dụng</button><div class="side-note">Dùng thẻ trường để định danh.</div></div>
+    </aside>
+    <div class="app-body">
+      <header class="topbar"><div><div id="breadcrumb" class="eyebrow"></div><h1 id="page-title"></h1></div><div class="session"><span id="connection-status" class="connection"></span><span class="avatar" aria-hidden="true">CB</span><span><strong id="user-name">Cán bộ thư viện</strong><small id="user-role">Thủ thư</small></span><button class="icon-label" data-nav="login">Đăng xuất</button></div></header>
+      <div id="connection-banner"></div>
+      <main id="workspace" tabindex="-1"></main>
+      <footer class="statusbar"><span id="live-status" aria-live="polite">Sẵn sàng</span><span>28/11/2026 · Dữ liệu minh họa</span></footer>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
+</body>
+</html>

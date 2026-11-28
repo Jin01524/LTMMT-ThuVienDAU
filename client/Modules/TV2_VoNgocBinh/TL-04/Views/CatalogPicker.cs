@@ -1,7 +1,7 @@
 using System.Net.Sockets;
 using System.Text.Json;
 namespace ThuVienDAU.Catalog;
-internal sealed class CatalogPicker<T> : Form where T : class
+internal sealed class CatalogPicker<T> : StyledForm where T : class
 {
     private readonly DataGridView grid=new() { Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AutoGenerateColumns=false,MultiSelect=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill };
     private readonly TextBox search=new() { Width=290,MaxLength=100,PlaceholderText="Nhập mã hoặc tên để tìm" };
@@ -20,12 +20,17 @@ internal sealed class CatalogPicker<T> : Form where T : class
         search.KeyDown+=async(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;offset=0;await LoadRows();}};
         Shown+=async(_,_)=>await LoadRows();
     }
+    protected override void ConfigureWorkspace()
+    {
+        var buttons=UiTheme.Descendants(this).OfType<Button>().ToArray();var find=buttons.First(x=>x.Text=="Tìm");
+        Padding=UiTheme.Insets(20);ClientSize=UiTheme.Size(880,600);Ui.Page(this,"Tìm theo mã hoặc tên, chọn đúng dòng rồi xác nhận.",Ui.Stack(new UiInputRow(Ui.Field("Tìm mã hoặc tên",search),find),Ui.Card("Danh sách",Ui.Grid(grid,330)),Ui.Actions(previous,next)),Ui.Footer("Chọn một dòng trong danh sách.",choose));
+    }
     private void Accept(){if(busy)return;if(grid.CurrentRow?.DataBoundItem is T item){Selection=item;DialogResult=DialogResult.OK;Close();}}
     private async Task LoadRows()
     {
         if(busy)return;busy=true;bar.Enabled=false;grid.Enabled=false;
         try{var rows=await new CatalogClientController().CallAsync<T[]>(command,new CatalogQuery(search.Text,offset),session);if(IsDisposed)return;grid.DataSource=rows;choose.Enabled=rows.Length>0;previous.Enabled=offset>0;next.Enabled=rows.Length==100;}
-        catch(Exception ex) when(ex is InvalidOperationException or IOException or SocketException or JsonException or OperationCanceledException){if(!IsDisposed){grid.DataSource=null;choose.Enabled=false;MessageBox.Show(this,"Chưa tải được danh sách: "+ex.Message,"Chọn dữ liệu");}}
+        catch(Exception ex) when(ex is InvalidOperationException or IOException or SocketException or JsonException or OperationCanceledException){if(!IsDisposed){grid.DataSource=null;choose.Enabled=false;UiDialog.Show(this,"Chưa tải được danh sách: "+ex.Message,"Chọn dữ liệu");}}
         finally{busy=false;if(!IsDisposed){bar.Enabled=true;grid.Enabled=true;}}
     }
 }

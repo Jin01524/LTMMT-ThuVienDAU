@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace ThuVienDAU.Circulation.VP02
 {
-    public class FineReceiptForm : Form
+    public partial class FineReceiptForm : StyledForm
     {
         private readonly FineReceiptService _service;
 
@@ -119,7 +119,7 @@ namespace ThuVienDAU.Circulation.VP02
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Lỗi tải danh sách nợ phạt", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Lỗi tải danh sách nợ phạt", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
@@ -174,7 +174,7 @@ namespace ThuVienDAU.Circulation.VP02
                 await _service.PreviewAsync(this,"RECEIPT",receipt.ReceiptId);
                 string unlockNote = "\nQuyền mượn giữ nguyên; Quản lý thư viện quyết định mở riêng sau khi kiểm tra điều kiện.";
 
-                MessageBox.Show(this,
+                UiDialog.Show(this,
                     $"BIÊN LAI THU TIỀN #{receipt.ReceiptCode}\n" +
                     $"Độc giả: {receipt.ReaderName} ({receipt.ReaderCode})\n" +
                     $"Người thu: {receipt.CollectorName} | Ngày thu: {receipt.CollectedAt:dd/MM/yyyy HH:mm}\n" +
@@ -188,7 +188,7 @@ namespace ThuVienDAU.Circulation.VP02
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Không thể lập biên lai", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiDialog.Show(this, ex.Message, "Không thể lập biên lai", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 RecalculateSelected();
             }
         }

@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace ThuVienDAU.Circulation.BC03
 {
-    public class CirculationStatsForm : Form
+    public partial class CirculationStatsForm : StyledForm
     {
         private readonly CirculationStatsService _service;
 
@@ -144,7 +144,7 @@ namespace ThuVienDAU.Circulation.BC03
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Không thể tải báo cáo BC-03", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Không thể tải báo cáo BC-03", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {

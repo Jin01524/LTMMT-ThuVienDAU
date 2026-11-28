@@ -1,0 +1,3 @@
+PASS login render 1220x740, button aligned with both input outlines
+PASS login render 1120x700, button aligned with both input outlines
+PASS login render 960x640, button aligned with both input outlines

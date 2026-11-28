@@ -1,5 +1,5 @@
 namespace ThuVienDAU.Catalog;
-public sealed class DisposalForm : WorkForm
+public sealed partial class DisposalForm : WorkForm
 {
     private readonly DataGridView grid=Grid();private readonly TextBox search=new(){Width=190,PlaceholderText="Barcode / lý do",MaxLength=100};private int offset;
     public DisposalForm(string session):base(session,"KK-02 · Đề nghị và quyết định thanh lý")

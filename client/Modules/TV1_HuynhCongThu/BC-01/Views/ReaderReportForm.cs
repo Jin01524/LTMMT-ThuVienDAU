@@ -4,7 +4,7 @@ using ThuVienDAU.Services;
 
 namespace ThuVienDAU.Forms;
 
-public sealed class ReaderReportForm : Form
+public sealed partial class ReaderReportForm : StyledForm
 {
     private readonly ReaderReportClientService service;
     private readonly SessionContext sessionContext;
@@ -92,13 +92,13 @@ public sealed class ReaderReportForm : Form
             activityGrid.DataSource = currentReport.Activity.ToList();
             if (currentReport.ReaderListTruncated)
             {
-                MessageBox.Show(this, "Danh sách vượt quá 5.000 hồ sơ; hãy thu hẹp bộ lọc trước khi xuất.",
+                UiDialog.Show(this, "Danh sách vượt quá 5.000 hồ sơ; hãy thu hẹp bộ lọc trước khi xuất.",
                     "Báo cáo bị giới hạn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this, exception.Message, "BC-01", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, exception.Message, "BC-01", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -106,13 +106,13 @@ public sealed class ReaderReportForm : Form
     {
         if (currentReport is null)
         {
-            MessageBox.Show(this, "Hãy tạo báo cáo trước khi xuất.", "Xuất báo cáo",
+            UiDialog.Show(this, "Hãy tạo báo cáo trước khi xuất.", "Xuất báo cáo",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         if (currentReport.ReaderListTruncated)
         {
-            MessageBox.Show(this, "Danh sách hiện bị giới hạn 5.000 dòng; hãy thu hẹp bộ lọc rồi xuất lại.",
+            UiDialog.Show(this, "Danh sách hiện bị giới hạn 5.000 dòng; hãy thu hẹp bộ lọc rồi xuất lại.",
                 "Không thể xuất đầy đủ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
@@ -132,7 +132,7 @@ public sealed class ReaderReportForm : Form
             }));
         }
         File.WriteAllText(dialog.FileName, builder.ToString(), new UTF8Encoding(true));
-        MessageBox.Show(this, $"Đã xuất {currentReport.Readers.Count} hồ sơ theo đúng bộ lọc.", "Xuất báo cáo",
+        UiDialog.Show(this, $"Đã xuất {currentReport.Readers.Count} hồ sơ theo đúng bộ lọc.", "Xuất báo cáo",
             MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 

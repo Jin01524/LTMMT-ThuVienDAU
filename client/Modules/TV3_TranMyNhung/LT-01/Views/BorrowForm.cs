@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace ThuVienDAU.Circulation.LT01
 {
-    public class BorrowForm : Form
+    public partial class BorrowForm : StyledForm
     {
         private readonly BorrowService _service;
 
@@ -115,11 +115,11 @@ namespace ThuVienDAU.Circulation.LT01
                 _txtBarcode.Enabled = eligible;
                 _btnAddCopy.Enabled = eligible;
                 if (eligible) _txtBarcode.Focus();
-                else MessageBox.Show(this, "Độc giả chưa đủ điều kiện mượn sách.", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                else UiDialog.Show(this, "Độc giả chưa đủ điều kiện mượn sách.", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
@@ -148,7 +148,7 @@ namespace ThuVienDAU.Circulation.LT01
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Không thể thêm sách", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Không thể thêm sách", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
@@ -164,12 +164,12 @@ namespace ThuVienDAU.Circulation.LT01
                 _btnSubmit.Enabled = false;
                 var receipt = await _service.CreateBorrowAsync(_currentReader.ReaderId, _cart.Select(x => x.CopyId).ToList());
                 await _service.PreviewAsync(this,"LOAN",receipt.LoanId);
-                MessageBox.Show(this, $"Lập phiếu mượn #{receipt.LoanId} thành công!\nHạn trả: {receipt.Items.First().DueDate:dd/MM/yyyy HH:mm}", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiDialog.Show(this, $"Lập phiếu mượn #{receipt.LoanId} thành công!\nHạn trả: {receipt.Items.First().DueDate:dd/MM/yyyy HH:mm}", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 ResetForm();
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Thất bại", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiDialog.Show(this, ex.Message, "Thất bại", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 _btnSubmit.Enabled = true;
             }
         }

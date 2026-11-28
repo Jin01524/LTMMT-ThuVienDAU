@@ -2,7 +2,9 @@
 
 Đồ án học phần **Lập trình mạng máy tính**, lớp **23CT3**. Hệ thống gồm client Windows Forms và server Console .NET 10, giao tiếp bằng **TCP Socket trực tiếp**. Server xử lý nghiệp vụ và truy cập MySQL; client hiển thị giao diện theo MVC.
 
-Cập nhật: **25/11/2026**. Hạn nộp: **29/11/2026**.
+Cập nhật: **28/11/2026**. Hạn nộp: **29/11/2026**.
+
+Giao diện mới: [WinForms, menu phẳng và kết quả kiểm tra](tai_lieu/UI_UX_WinForms.md).
 
 ## Trạng thái triển khai
 

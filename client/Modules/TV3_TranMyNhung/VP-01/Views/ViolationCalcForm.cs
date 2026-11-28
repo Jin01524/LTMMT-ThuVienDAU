@@ -2,7 +2,7 @@ using ThuVienDAU.Models;
 
 namespace ThuVienDAU.Circulation.VP01;
 
-public sealed class ViolationCalcForm : Form
+public sealed partial class ViolationCalcForm : StyledForm
 {
     private readonly ViolationService service;
     private readonly TextBox keyword = new() { Width = 200, PlaceholderText = "Mã trường / barcode" };
@@ -31,22 +31,22 @@ public sealed class ViolationCalcForm : Form
         save.Click += async (_, _) =>
         {
             if (grid.CurrentRow?.DataBoundItem is not ViolationCandidate item) return;
-            if (item.ViolationType == "MAT_SACH" && method.SelectedItem?.ToString() == "DEN_SACH" && MessageBox.Show(this, "Xác nhận thư viện đã nhận sách thay thế và thu thêm 20.000đ phí kỹ thuật?", "Đền sách", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (item.ViolationType == "MAT_SACH" && method.SelectedItem?.ToString() == "DEN_SACH" && UiDialog.Show(this, "Xác nhận thư viện đã nhận sách thay thế và thu thêm 20.000đ phí kỹ thuật?", "Đền sách", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
             save.Enabled = false;
             try
             {
                 var result = await service.CreateViolationAsync(new() { DetailId = item.DetailId, ViolationType = item.ViolationType, Description = basis.Text, SettlementMethod = method.SelectedItem!.ToString(), AssessedEquivalentPrice = price.Value > 0 ? price.Value : null, Amount = amount.Value });
-                MessageBox.Show(this, $"Đã lập #{result.ViolationId}: {result.Amount:N0}đ. Quyền mượn giữ nguyên; khoản nợ chưa trả vẫn chặn mượn tiếp.");
+                UiDialog.Show(this, $"Đã lập #{result.ViolationId}: {result.Amount:N0}đ. Quyền mượn giữ nguyên; khoản nợ chưa trả vẫn chặn mượn tiếp.");
                 if (result.ViolationType == "THONG_BAO_DON_VI") await service.PreviewAsync(this, "NOTICE", result.ViolationId);
                 await LoadRows();
             }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Lập vi phạm", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception ex) { UiDialog.Show(this, ex.Message, "Lập vi phạm", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             finally { save.Enabled = true; }
         };
     }
     private async Task LoadRows()
     {
         try { grid.DataSource = await service.GetPendingCandidatesAsync(keyword.Text); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Căn cứ vi phạm"); }
+        catch (Exception ex) { UiDialog.Show(this, ex.Message, "Căn cứ vi phạm"); }
     }
 }

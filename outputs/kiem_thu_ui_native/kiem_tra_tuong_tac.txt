@@ -1,0 +1,6 @@
+Native controls -> isolated loopback TCP fixture. All displayed readers/books/results are synthetic; no production DB is used.
+PASS native find-reader and barcode buttons send real framed TCP requests
+PASS native per-row remove and submit preserve remaining copy IDs
+PASS receipt preview, success dialog and reset flow
+PASS native DDC selection/save retains revision, source and printed verification
+PASS native common MARC edit/save preserves fixed spaces, repeated fields and publication indicator

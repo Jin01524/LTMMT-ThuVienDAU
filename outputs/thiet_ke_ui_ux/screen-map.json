@@ -1,0 +1,474 @@
+{
+  "repoHead": "276dd3e7714e1c70182f22332216a041a8b07d20",
+  "date": "2026-11-28",
+  "screens": [
+    {
+      "id": "home",
+      "title": "Trang làm việc",
+      "group": "Bắt đầu",
+      "roles": [
+        "THU_THU",
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN",
+        "QUAN_TRI",
+        "DOC_GIA"
+      ],
+      "modules": [],
+      "symbol": "⌂",
+      "nav": true
+    },
+    {
+      "id": "borrow",
+      "title": "Mượn sách",
+      "group": "Phục vụ bạn đọc",
+      "roles": [
+        "THU_THU",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "LT-01"
+      ],
+      "symbol": "↗",
+      "nav": true
+    },
+    {
+      "id": "return",
+      "title": "Trả sách",
+      "group": "Phục vụ bạn đọc",
+      "roles": [
+        "THU_THU",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "LT-02"
+      ],
+      "symbol": "↙",
+      "nav": true
+    },
+    {
+      "id": "renew",
+      "title": "Gia hạn",
+      "group": "Phục vụ bạn đọc",
+      "roles": [
+        "THU_THU",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "LT-03"
+      ],
+      "symbol": "◷",
+      "nav": true
+    },
+    {
+      "id": "history",
+      "title": "Lịch sử và in phiếu",
+      "group": "Phục vụ bạn đọc",
+      "roles": [
+        "THU_THU",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "LT-04"
+      ],
+      "symbol": "▤",
+      "nav": true
+    },
+    {
+      "id": "readers",
+      "title": "Hồ sơ độc giả",
+      "group": "Độc giả",
+      "roles": [
+        "THU_THU",
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN",
+        "QUAN_TRI"
+      ],
+      "modules": [
+        "DG-02",
+        "DG-03"
+      ],
+      "symbol": "♙",
+      "nav": true
+    },
+    {
+      "id": "import",
+      "title": "Nhập danh sách trường",
+      "group": "Độc giả",
+      "roles": [
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "DG-01"
+      ],
+      "symbol": "↓",
+      "nav": true
+    },
+    {
+      "id": "reader-accounts",
+      "title": "Đăng nhập độc giả",
+      "group": "Độc giả",
+      "roles": [
+        "BIEN_MUC"
+      ],
+      "modules": [
+        "HT-02"
+      ],
+      "symbol": "◇",
+      "nav": true
+    },
+    {
+      "id": "titles",
+      "title": "Đầu tài liệu",
+      "group": "Tài liệu",
+      "roles": [
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "TL-02"
+      ],
+      "symbol": "▤",
+      "nav": true
+    },
+    {
+      "id": "title-edit",
+      "title": "Thông tin đầu tài liệu",
+      "group": "Tài liệu",
+      "roles": [
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "TL-02"
+      ],
+      "symbol": "▤",
+      "nav": false
+    },
+    {
+      "id": "marc",
+      "title": "Biên mục thư mục",
+      "group": "Tài liệu",
+      "roles": [
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "TL-03"
+      ],
+      "symbol": "≡",
+      "nav": true
+    },
+    {
+      "id": "ddc",
+      "title": "Phân loại DDC23",
+      "group": "Tài liệu",
+      "roles": [
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "TL-01"
+      ],
+      "symbol": "⊞",
+      "nav": true
+    },
+    {
+      "id": "copies",
+      "title": "Bản sách",
+      "group": "Tài liệu",
+      "roles": [
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "TL-04"
+      ],
+      "symbol": "▥",
+      "nav": true
+    },
+    {
+      "id": "locations",
+      "title": "Dãy kệ và ngăn",
+      "group": "Kho tài liệu",
+      "roles": [
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "TL-04"
+      ],
+      "symbol": "⊞",
+      "nav": true
+    },
+    {
+      "id": "projects",
+      "title": "Đồ án và luận văn",
+      "group": "Tài liệu",
+      "roles": [
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "TL-05"
+      ],
+      "symbol": "▱",
+      "nav": true
+    },
+    {
+      "id": "labels",
+      "title": "In mã vạch và nhãn gáy",
+      "group": "Kho tài liệu",
+      "roles": [
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "TL-07"
+      ],
+      "symbol": "▥",
+      "nav": true
+    },
+    {
+      "id": "inventory",
+      "title": "Kiểm kê",
+      "group": "Kho tài liệu",
+      "roles": [
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "KK-01"
+      ],
+      "symbol": "☷",
+      "nav": true
+    },
+    {
+      "id": "disposal",
+      "title": "Thanh lý",
+      "group": "Kho tài liệu",
+      "roles": [
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "KK-02"
+      ],
+      "symbol": "▱",
+      "nav": true
+    },
+    {
+      "id": "violations",
+      "title": "Vi phạm và bồi thường",
+      "group": "Phục vụ bạn đọc",
+      "roles": [
+        "THU_THU",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "VP-01",
+        "VP-03"
+      ],
+      "symbol": "!",
+      "nav": true
+    },
+    {
+      "id": "collection",
+      "title": "Thu tiền và biên lai",
+      "group": "Phục vụ bạn đọc",
+      "roles": [
+        "THU_THU",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "VP-02"
+      ],
+      "symbol": "₫",
+      "nav": true
+    },
+    {
+      "id": "room",
+      "title": "Phòng đọc",
+      "group": "Phục vụ bạn đọc",
+      "roles": [
+        "THU_THU",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "PD-01"
+      ],
+      "symbol": "⊡",
+      "nav": true
+    },
+    {
+      "id": "feedback",
+      "title": "Góp ý và đề xuất sách",
+      "group": "Trao đổi",
+      "roles": [
+        "THU_THU",
+        "QUAN_LY_THU_VIEN",
+        "DOC_GIA"
+      ],
+      "modules": [
+        "PH-01"
+      ],
+      "symbol": "✎",
+      "nav": true
+    },
+    {
+      "id": "reader-report",
+      "title": "Báo cáo độc giả",
+      "group": "Báo cáo",
+      "roles": [
+        "QUAN_TRI",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "BC-01"
+      ],
+      "symbol": "▤",
+      "nav": true
+    },
+    {
+      "id": "stock-report",
+      "title": "Báo cáo tài liệu và kho",
+      "group": "Báo cáo",
+      "roles": [
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "BC-02"
+      ],
+      "symbol": "▥",
+      "nav": true
+    },
+    {
+      "id": "circulation-report",
+      "title": "Báo cáo phục vụ bạn đọc",
+      "group": "Báo cáo",
+      "roles": [
+        "THU_THU",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "BC-03"
+      ],
+      "symbol": "▤",
+      "nav": true
+    },
+    {
+      "id": "settings",
+      "title": "Cấu hình thư viện",
+      "group": "Quản trị",
+      "roles": [
+        "QUAN_TRI",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "HT-03"
+      ],
+      "symbol": "⚙",
+      "nav": true
+    },
+    {
+      "id": "audit",
+      "title": "Nhật ký thao tác",
+      "group": "Quản trị",
+      "roles": [
+        "QUAN_TRI",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "HT-03"
+      ],
+      "symbol": "≡",
+      "nav": true
+    },
+    {
+      "id": "backup",
+      "title": "Sao lưu và phục hồi",
+      "group": "Quản trị",
+      "roles": [
+        "QUAN_TRI",
+        "QUAN_LY_THU_VIEN"
+      ],
+      "modules": [
+        "HT-04"
+      ],
+      "symbol": "▱",
+      "nav": true
+    },
+    {
+      "id": "provision",
+      "title": "Cấp tài khoản",
+      "group": "Quản trị",
+      "roles": [
+        "QUAN_TRI"
+      ],
+      "modules": [
+        "HT-02"
+      ],
+      "symbol": "◇",
+      "nav": true
+    },
+    {
+      "id": "connection",
+      "title": "Kiểm tra kết nối",
+      "group": "Hỗ trợ",
+      "roles": [
+        "THU_THU",
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN",
+        "QUAN_TRI",
+        "DOC_GIA"
+      ],
+      "modules": [
+        "HT-01"
+      ],
+      "symbol": "↔",
+      "nav": false
+    },
+    {
+      "id": "help",
+      "title": "Hướng dẫn sử dụng",
+      "group": "Hỗ trợ",
+      "roles": [
+        "THU_THU",
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN",
+        "QUAN_TRI",
+        "DOC_GIA"
+      ],
+      "modules": [],
+      "symbol": "?",
+      "nav": false
+    },
+    {
+      "id": "login",
+      "title": "Đăng nhập",
+      "group": "Bắt đầu",
+      "roles": [
+        "THU_THU",
+        "BIEN_MUC",
+        "QUAN_LY_THU_VIEN",
+        "QUAN_TRI",
+        "DOC_GIA"
+      ],
+      "modules": [
+        "HT-02"
+      ],
+      "symbol": "◇",
+      "nav": false
+    }
+  ],
+  "nonScreenModules": [
+    {
+      "module": "TC-01",
+      "deliverable": "Shared shell and implementation guide"
+    },
+    {
+      "module": "TC-02",
+      "deliverable": "Prototype checks and staff usability study plan"
+    }
+  ]
+}

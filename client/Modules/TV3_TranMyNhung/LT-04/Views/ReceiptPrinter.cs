@@ -13,11 +13,11 @@ public static class ReceiptPrinter
             using var preview = new ReceiptPreviewForm(receipt); preview.ShowDialog(owner);
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or System.Net.Sockets.SocketException or OperationCanceledException or System.Text.Json.JsonException)
-        { MessageBox.Show(owner, $"Chưa xem/in được {kind} #{id}. Nếu vừa lưu nghiệp vụ, không lập lại phiếu; vào LT-04 để in lại.\n{ex.Message}", "In phiếu", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        { UiDialog.Show(owner, $"Chưa xem/in được {kind} #{id}. Nếu vừa lưu nghiệp vụ, không lập lại phiếu; vào LT-04 để in lại.\n{ex.Message}", "In phiếu", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 }
 
-public sealed class ReceiptPreviewForm : Form
+public sealed partial class ReceiptPreviewForm : StyledForm
 {
     public string ReceiptText { get; }
     public ReceiptPreviewForm(ReceiptDocument receipt)
@@ -46,7 +46,7 @@ public sealed class ReceiptPreviewForm : Form
                 using var dialog = new PrintPreviewDialog { Document = document, Width = 1050, Height = 760 }; dialog.ShowDialog(this);
             }
             catch (Exception ex) when (ex is InvalidPrinterException or System.ComponentModel.Win32Exception or InvalidOperationException)
-            { MessageBox.Show(this, "Không mở được máy in. Nội dung phiếu vẫn được giữ để xem/in lại.\n" + ex.Message); }
+            { UiDialog.Show(this, "Không mở được máy in. Nội dung phiếu vẫn được giữ để xem/in lại.\n" + ex.Message); }
         };
         Controls.Add(text); Controls.Add(print);
     }
