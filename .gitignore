@@ -48,3 +48,10 @@ ibdata*
 # Local UI preview binaries and design archive (source and preview images are tracked)
 /outputs/ban_chay_UI_UX_20261128/
 /outputs/UI_UX_ThuVienDAU.zip
+
+# Retired browser previews; keep design documents, PNGs and WinForms evidence
+/outputs/thiet_ke_ui_ux/*.html
+/outputs/thiet_ke_ui_ux/stitch/*.html
+/outputs/thiet_ke_ui_ux/app.js
+/outputs/thiet_ke_ui_ux/styles.css
+/outputs/kiem_thu_ui_native/*.html

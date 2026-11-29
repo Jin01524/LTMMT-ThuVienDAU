@@ -1,6 +1,6 @@
 # Danh mục màn hình và module
 
-Có 32 chế độ xem. Mỗi dòng bên dưới có thể mở trực tiếp bằng index.html#<mã màn hình>, sau khi chọn vai trò phù hợp.
+Danh mục ghi lại 32 chế độ xem của bản mẫu thiết kế trước khi triển khai WinForms. Bản HTML xem trước đã được gỡ; mã màn hình được giữ để đối chiếu tài liệu và ảnh thiết kế.
 Mã module xuất hiện trong tài liệu này để phân công, không phải tên chức năng trong menu người dùng.
 
 | Màn hình | Công việc | Vai trò | Module | Mức mô phỏng / giới hạn |
