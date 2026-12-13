@@ -140,16 +140,17 @@ namespace ThuVienDAU.Circulation.VP02
             {
                 _btnSearch.Enabled = false;
                 _items = await _service.GetUnpaidViolationsAsync(_txtKeyword.Text, includeProcessed: true);
+                if (IsDisposed) return;
                 _selectedIds.Clear();
                 RenderGrid(resetPage: !keepPage);
             }
             catch (Exception ex)
             {
-                UiDialog.Show(this, ex.Message, "Lỗi tải danh sách vi phạm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!IsDisposed) UiDialog.Show(this, ex.Message, "Lỗi tải danh sách vi phạm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
-                _btnSearch.Enabled = true;
+                if (!IsDisposed) _btnSearch.Enabled = true;
             }
         }
 

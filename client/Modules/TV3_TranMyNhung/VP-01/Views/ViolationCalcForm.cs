@@ -132,6 +132,7 @@ public sealed partial class ViolationCalcForm : StyledForm
             _stagedKeyword = null;
         }
         await LoadRows(resetStep: true);
+        if (IsDisposed) return;
         await LoadHistoryRows(keepPage: false);
     }
 
@@ -149,6 +150,7 @@ public sealed partial class ViolationCalcForm : StyledForm
         {
             historySearch.Enabled = false;
             historyItems = await historyService.SearchViolationsAsync(historyKeyword.Text, includeVoided: true);
+            if (IsDisposed) return;
             RenderHistoryGrid(resetPage: !keepPage);
         }
         catch (Exception ex) { if (!IsDisposed) UiDialog.Show(this, ex.Message, "Danh sách vi phạm đã lập", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
@@ -193,6 +195,7 @@ public sealed partial class ViolationCalcForm : StyledForm
         try
         {
             var items = await service.GetPendingCandidatesAsync(keyword.Text);
+            if (IsDisposed) return;
             pager.SetItems(items, resetPage: !keepPage);
             if (items.Count == 0 || resetStep)
             {
@@ -210,6 +213,6 @@ public sealed partial class ViolationCalcForm : StyledForm
             save.Enabled = SelectedCandidate is not null;
             SelectionStateChanged?.Invoke();
         }
-        catch (Exception ex) { UiDialog.Show(this, ex.Message, "Căn cứ vi phạm"); }
+        catch (Exception ex) { if (!IsDisposed) UiDialog.Show(this, ex.Message, "Căn cứ vi phạm"); }
     }
 }

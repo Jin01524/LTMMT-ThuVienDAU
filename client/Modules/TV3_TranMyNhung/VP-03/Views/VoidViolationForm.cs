@@ -106,15 +106,16 @@ namespace ThuVienDAU.Circulation.VP03
             {
                 _btnSearch.Enabled = false;
                 _items = await _service.SearchViolationsAsync(_txtKeyword.Text, includeVoided: true);
+                if (IsDisposed) return;
                 RenderGrid(resetPage: !keepPage);
             }
             catch (Exception ex)
             {
-                UiDialog.Show(this, ex.Message, "Lỗi tải danh sách vi phạm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!IsDisposed) UiDialog.Show(this, ex.Message, "Lỗi tải danh sách vi phạm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
-                _btnSearch.Enabled = true;
+                if (!IsDisposed) _btnSearch.Enabled = true;
             }
         }
 
@@ -187,6 +188,7 @@ namespace ThuVienDAU.Circulation.VP03
                 };
 
                 var res = await _service.VoidViolationAsync(req);
+                if (IsDisposed) return;
 
                 string receiptNote = res.HasExistingReceipt
                     ? $"\nChứng từ thu tiền: Vẫn giữ nguyên PhieuThu #{res.ReceiptId.Value} theo quy định kế toán."
@@ -199,13 +201,17 @@ namespace ThuVienDAU.Circulation.VP03
                     $"Lý do đã lưu nhật ký: {res.Reason}" + receiptNote + unlockNote,
                     "Hoàn tất hủy phiếu phạt", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
+                if (IsDisposed) return;
                 _txtReason.Clear();
                 await LoadDataAsync();
             }
             catch (Exception ex)
             {
-                UiDialog.Show(this, ex.Message, "Không thể hủy hiệu lực", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                UpdateVoidButton();
+                if (!IsDisposed)
+                {
+                    UiDialog.Show(this, ex.Message, "Không thể hủy hiệu lực", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    UpdateVoidButton();
+                }
             }
         }
     }

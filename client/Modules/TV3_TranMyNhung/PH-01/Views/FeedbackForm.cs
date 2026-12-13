@@ -213,6 +213,7 @@ namespace ThuVienDAU.Circulation.PH01
                 string statusF = _cboFilterStatus.SelectedItem?.ToString() ?? "TAT_CA";
 
                 _items = await _service.SearchFeedbacksAsync(_txtSearch.Text, typeF, statusF);
+                if (IsDisposed) return;
                 _pager.SetManual(_items.Count, (offset, count) =>
                 {
                     _grid.Rows.Clear();
@@ -245,11 +246,11 @@ namespace ThuVienDAU.Circulation.PH01
             }
             catch (Exception ex)
             {
-                UiDialog.Show(this, ex.Message, "Lỗi tải phản hồi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!IsDisposed) UiDialog.Show(this, ex.Message, "Lỗi tải phản hồi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
-                _btnLoad.Enabled = true;
+                if (!IsDisposed) _btnLoad.Enabled = true;
             }
         }
 

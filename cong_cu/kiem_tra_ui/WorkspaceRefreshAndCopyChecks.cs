@@ -286,7 +286,7 @@ internal static class WorkspaceRefreshAndCopyChecks
             {
                 "readers", "titles", "ddc", "copies", "projects", "locations", "inventory", "disposal", "stock-report",
                 "reader-accounts", "provision", "settings", "audit", "backup",
-                "reserve", "renew", "history", "violations", "collection", "room", "feedback", "circulation-report"
+                "reserve", "renew", "history", "violations", "collection", "void-violation", "room", "feedback", "circulation-report"
             };
             var testedRoutes = new HashSet<string>();
             foreach (var role in new[] { "QUAN_LY_THU_VIEN", "THU_THU", "BIEN_MUC", "QUAN_TRI", "DOC_GIA" })
@@ -323,7 +323,7 @@ internal static class WorkspaceRefreshAndCopyChecks
                     }
                     else if (route is "ddc" or "titles" or "copies" or "locations" or "inventory" or "disposal" or "stock-report"
                         or "reader-accounts" or "provision" or "reader-report" or "settings" or "audit" or "backup"
-                        or "reserve" or "renew" or "history" or "violations" or "collection" or "room" or "feedback" or "circulation-report")
+                        or "reserve" or "renew" or "history" or "violations" or "collection" or "void-violation" or "room" or "feedback" or "circulation-report")
                     {
                         var beforeCount = requests.Count;
                         refreshBtn.PerformClick();
