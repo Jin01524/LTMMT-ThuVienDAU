@@ -71,10 +71,15 @@ def run(g):
  bad('TV2_FILE_FINISH',invalid_ticket,'non-PDF signature cannot attach')
  # Independent shelves/copies for inventory, no changes to circulation fixture.
  loc=good('TV2_LOCATION_SAVE',{'idViTri':0,'dayKe':'KK','ngan':'1'},'stock shelf fixture');loc2=good('TV2_LOCATION_SAVE',{'idViTri':0,'dayKe':'KK','ngan':'2'},'stock wrong shelf fixture')
- def copy(code):return good('TV2_COPY_SAVE',{'idBanTaiLieu':0,'idDauTaiLieu':tid,'soDangKyCaBiet':code,'maVach':code,'idViTri':loc['idViTri'],'kyHieuXepGia':'KK THU','trangThai':'SAN_SANG','tinhTrang':'TOT','giaBia':100000,'ngayNhap':'2026-11-25'},'copy fixture '+code)
+ stock_title=title('Stocktake title fixture');stock_tid=stock_title['idDauTaiLieu']
+ stock_marc=good('TV2_MARC_GET',{'idDauTaiLieu':stock_tid},'stock title MARC draft')
+ stock_marc_fields=[control('001','DAU-STOCK'),control('005','20261125000000.0'),control('008','261125s2026    vm            000 0 vie  '.ljust(40)[:40]),data('245',('a','Stocktake title fixture'),i1='0',i2='0')]
+ stock_marc=good('TV2_MARC_SAVE',stock_marc|{'truong':stock_marc_fields},'save stock title MARC draft')
+ good('TV2_MARC_CHECK',{'idDauTaiLieu':stock_tid,'phienBan':stock_marc['phienBan'],'phienBanHoSo':stock_marc['phienBanHoSo']},'check stock title MARC before SAN_SANG copy')
+ def copy(code):return good('TV2_COPY_SAVE',{'idBanTaiLieu':0,'idDauTaiLieu':stock_tid,'soDangKyCaBiet':code,'maVach':code,'idViTri':loc['idViTri'],'kyHieuXepGia':'KK THU','trangThai':'SAN_SANG','tinhTrang':'TOT','giaBia':100000,'ngayNhap':'2026-11-25'},'copy fixture '+code)
  copies=[copy('KK-'+str(n)) for n in range(5)]
  def loan(book):
-  sql(f"USE ThuVienDAU;INSERT INTO DocGia(MaDinhDanhTruong,HoTen,LoaiDocGia) VALUES('LOAN-{book['idBanTaiLieu']}','SV muon thu','SINH_VIEN');SET @reader=LAST_INSERT_ID();INSERT INTO PhieuMuon(IdDocGia,IdThuThu) VALUES(@reader,{actor});INSERT INTO ChiTietPhieuMuon(IdPhieuMuon,IdDocGia,IdBanTaiLieu,IdDauTaiLieu,HanTra) VALUES(LAST_INSERT_ID(),@reader,{book['idBanTaiLieu']},{tid},'2030-01-01');")
+  sql(f"USE ThuVienDAU;INSERT INTO DocGia(MaDinhDanhTruong,HoTen,LoaiDocGia) VALUES('LOAN-{book['idBanTaiLieu']}','SV muon thu','SINH_VIEN');SET @reader=LAST_INSERT_ID();INSERT INTO PhieuMuon(IdDocGia,IdThuThu) VALUES(@reader,{actor});INSERT INTO ChiTietPhieuMuon(IdPhieuMuon,IdDocGia,IdBanTaiLieu,IdDauTaiLieu,HanTra) VALUES(LAST_INSERT_ID(),@reader,{book['idBanTaiLieu']},{stock_tid},'2030-01-01');")
  loan(copies[4])
  stock=good('TV2_STOCK_CREATE',{'tenKiemKe':'Kiem ke THU','idViTri':loc['idViTri']},'snapshot stock expected list excluding open loans');sid=stock['idKiemKe']
  check(stock['soBanDuKien']==4,'open loan excluded from expected stock')

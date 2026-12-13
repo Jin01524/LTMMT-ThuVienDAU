@@ -12,7 +12,8 @@ namespace ThuVienDAU.Circulation.VP02
     {
         private readonly FineReceiptService _service;
 
-        private readonly TextBox _txtKeyword = new TextBox { Width = 220 };
+        private readonly TextBox _txtKeyword = new TextBox { Width = 220, PlaceholderText = "Mã độc giả / họ tên / số ĐKCB / mã VP" };
+        private readonly ComboBox _cboStatusFilter = new ComboBox { Width = 160, DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly Button _btnSearch = new Button { Text = "Tìm kiếm", Width = 140 };
 
         private readonly DataGridView _grid = new DataGridView
@@ -43,15 +44,20 @@ namespace ThuVienDAU.Circulation.VP02
             _cboMethod.Items.AddRange(new object[] { "TIEN_MAT", "CHUYEN_KHOAN" });
             _cboMethod.SelectedIndex = 0;
 
+            _cboStatusFilter.Items.AddRange(new object[] { "Tất cả trạng thái", "Chưa xử lý", "Đã xử lý", "Đã hủy hiệu lực" });
+            _cboStatusFilter.SelectedIndex = 0;
+
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, Padding = new Padding(12) };
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            var grpTop = new GroupBox { Text = "1. Tra cứu các khoản vi phạm chưa thanh toán", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
+            var grpTop = new GroupBox { Text = "1. Tra cứu vi phạm & thu tiền", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
             var topRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-            topRow.Controls.Add(new Label { Text = "Mã thẻ độc giả / Họ tên / Mã VP:", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
+            topRow.Controls.Add(new Label { Text = "Mã thẻ / Họ tên / ĐKCB / Mã VP:", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
             topRow.Controls.Add(_txtKeyword);
+            topRow.Controls.Add(new Label { Text = "Trạng thái:", AutoSize = true, Padding = new Padding(8, 6, 0, 0) });
+            topRow.Controls.Add(_cboStatusFilter);
             topRow.Controls.Add(_btnSearch);
             grpTop.Controls.Add(topRow);
 
@@ -61,7 +67,8 @@ namespace ThuVienDAU.Circulation.VP02
             _grid.Columns.Add("Reader", "Độc giả");
             _grid.Columns.Add("Type", "Loại vi phạm");
             _grid.Columns.Add("Book", "Tài liệu liên quan");
-            _grid.Columns.Add("Amount", "Số tiền phải thu");
+            _grid.Columns.Add("Amount", "Số tiền");
+            _grid.Columns.Add("Status", "Trạng thái");
             _grid.Columns.Add("CreatedAt", "Ngày lập");
             _grid.Columns.Add("Desc", "Căn cứ / Mô tả");
 
@@ -86,6 +93,7 @@ namespace ThuVienDAU.Circulation.VP02
             Controls.Add(root);
 
             _btnSearch.Click += async (s, e) => await LoadDataAsync();
+            _cboStatusFilter.SelectedIndexChanged += (s, e) => RenderGrid(resetPage: true);
             _txtKeyword.KeyDown += async (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await LoadDataAsync(); } };
             _grid.CurrentCellDirtyStateChanged += (s, e) =>
             {
@@ -95,7 +103,16 @@ namespace ThuVienDAU.Circulation.VP02
             {
                 if (e.ColumnIndex == 0 && e.RowIndex >= 0 && _grid.Rows[e.RowIndex].Tag is UnpaidViolationItem item)
                 {
-                    if (Convert.ToBoolean(_grid.Rows[e.RowIndex].Cells[0].Value ?? false)) _selectedIds.Add(item.ViolationId);
+                    bool collectable = IsCollectable(item);
+                    if (Convert.ToBoolean(_grid.Rows[e.RowIndex].Cells[0].Value ?? false))
+                    {
+                        if (!collectable)
+                        {
+                            _grid.Rows[e.RowIndex].Cells[0].Value = false;
+                            return;
+                        }
+                        _selectedIds.Add(item.ViolationId);
+                    }
                     else _selectedIds.Remove(item.ViolationId);
                     RecalculateSelected();
                 }
@@ -106,43 +123,72 @@ namespace ThuVienDAU.Circulation.VP02
             ConfigureRefresh(() => LoadDataAsync(keepPage: true), () => _selectedIds.Count > 0 || _grid.Rows.Cast<DataGridViewRow>().Any(row => Convert.ToBoolean(row.Cells["Selected"].Value ?? false)));
         }
 
+        private static bool IsCollectable(UnpaidViolationItem x)
+            => string.Equals(x.Status ?? "CHUA_XU_LY", "CHUA_XU_LY", StringComparison.Ordinal) && x.Amount > 0;
+
+        private string SelectedStatusCode => _cboStatusFilter.SelectedIndex switch
+        {
+            1 => "CHUA_XU_LY",
+            2 => "DA_XU_LY",
+            3 => "DA_HUY",
+            _ => ""
+        };
+
         private async Task LoadDataAsync(bool keepPage = false)
         {
             try
             {
                 _btnSearch.Enabled = false;
-                _items = await _service.GetUnpaidViolationsAsync(_txtKeyword.Text);
+                _items = await _service.GetUnpaidViolationsAsync(_txtKeyword.Text, includeProcessed: true);
                 _selectedIds.Clear();
-
-                _pager.SetManual(_items.Count, (offset, count) =>
-                {
-                    _grid.Rows.Clear();
-                    for (int i = 0; i < count; i++)
-                    {
-                        var x = _items[offset + i];
-                        int idx = _grid.Rows.Add(
-                            _selectedIds.Contains(x.ViolationId),
-                            $"#{x.ViolationId}",
-                            $"{x.ReaderName} ({x.ReaderCode})",
-                            x.ViolationType,
-                            $"[{(string.IsNullOrWhiteSpace(x.RegistrationNumber) ? x.Barcode : x.RegistrationNumber)}] {x.TitleName}",
-                            $"{x.Amount:N0} đ",
-                            x.CreatedAt.ToString("dd/MM/yyyy HH:mm"),
-                            x.Description);
-                        _grid.Rows[idx].Tag = x;
-                    }
-                }, resetPage: !keepPage);
-
-                RecalculateSelected();
+                RenderGrid(resetPage: !keepPage);
             }
             catch (Exception ex)
             {
-                UiDialog.Show(this, ex.Message, "Lỗi tải danh sách nợ phạt", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Lỗi tải danh sách vi phạm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
                 _btnSearch.Enabled = true;
             }
+        }
+
+        private void RenderGrid(bool resetPage)
+        {
+            var statusCode = SelectedStatusCode;
+            var filtered = string.IsNullOrEmpty(statusCode)
+                ? _items
+                : _items.Where(x => string.Equals(x.Status ?? "CHUA_XU_LY", statusCode, StringComparison.Ordinal)).ToList();
+
+            _pager.SetManual(filtered.Count, (offset, count) =>
+            {
+                _grid.Rows.Clear();
+                for (int i = 0; i < count; i++)
+                {
+                    var x = filtered[offset + i];
+                    bool collectable = IsCollectable(x);
+                    var docText = string.IsNullOrWhiteSpace(x.RegistrationNumber) && string.IsNullOrWhiteSpace(x.Barcode)
+                        ? x.TitleName
+                        : $"[{(string.IsNullOrWhiteSpace(x.RegistrationNumber) ? x.Barcode : x.RegistrationNumber)}] {x.TitleName}";
+                    int idx = _grid.Rows.Add(
+                        collectable && _selectedIds.Contains(x.ViolationId),
+                        $"#{x.ViolationId}",
+                        $"{x.ReaderName} ({x.ReaderCode})",
+                        ThuVienDAU.Circulation.ViolationDisplay.TypeLabel(x.ViolationType),
+                        docText,
+                        $"{x.Amount:N0} đ",
+                        ThuVienDAU.Circulation.ViolationDisplay.StatusLabel(x.Status, x.ReceiptId, x.Amount),
+                        x.CreatedAt.ToString("dd/MM/yyyy HH:mm"),
+                        x.Description);
+                    var row = _grid.Rows[idx];
+                    row.Tag = x;
+                    row.Cells["Selected"].ReadOnly = !collectable;
+                    if (x.Status == "DA_HUY") row.DefaultCellStyle.ForeColor = Color.Gray;
+                    else if (x.Status == "DA_XU_LY") row.DefaultCellStyle.ForeColor = Color.DarkGreen;
+                }
+            }, resetPage: resetPage);
+
+            RecalculateSelected();
         }
 
         private List<UnpaidViolationItem> GetCheckedItems()

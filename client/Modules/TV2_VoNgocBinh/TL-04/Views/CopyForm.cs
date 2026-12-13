@@ -2,6 +2,7 @@ using System.Globalization;
 namespace ThuVienDAU.Catalog;
 public sealed class CopyForm : CatalogListForm<CopyItem>
 {
+    private TitleItem? _lastEditedTitle;
     public CopyForm(string session,bool readOnly=false):base(session,readOnly?"TL-04 · Tra cứu bản sách":"TL-04 · Bản sách và vị trí kho","TV2_COPY_LIST","TV2_COPY_SAVE",readOnly)
     {
         Grid.DataBindingComplete+=(_,_)=>
@@ -26,11 +27,12 @@ public sealed class CopyForm : CatalogListForm<CopyItem>
         if(item is not null && !new[]{"DANG_XU_LY","SAN_SANG","HU_HONG"}.Contains(item.TrangThai)){UiDialog.Show(this,"Bản sách đang mượn, mất/thất lạc hoặc thanh lý: xem trên danh sách; xử lý tại phân hệ tương ứng.");return null;}
         using var editor=new CatalogEditor(item is null?"Thêm bản sách":"Sửa bản sách · "+item.SoDangKyCaBiet){Height=740,Width=800};
         var titleId=item?.IdDauTaiLieu??0;int? locationId=item?.IdViTri;
+        _lastEditedTitle=item is null?null:new TitleItem(item.IdDauTaiLieu,item.NhanDe,"SACH",null,"CHUA_PHAN_LOAI",null);
         if(item is not null)editor.TextField("Đầu tài liệu",item.NhanDe,500,true);
         else editor.Picker("Đầu tài liệu","",box=>
         {
             using var picker=new CatalogPicker<TitleItem>(Session,"TV2_TITLE_LIST","Chọn đầu tài liệu",("IdDauTaiLieu","Mã"),("NhanDe","Nhan đề"),("LoaiTaiLieu","Loại"),("MaDDC","DDC"));
-            if(picker.ShowDialog(editor)==DialogResult.OK && picker.Selection is TitleItem title){titleId=title.IdDauTaiLieu;box.Text=title.NhanDe;}
+            if(picker.ShowDialog(editor)==DialogResult.OK && picker.Selection is TitleItem title){titleId=title.IdDauTaiLieu;_lastEditedTitle=title;box.Text=title.NhanDe;}
         });
         if(item is not null) editor.TextField("Mã ĐKCB",item.SoDangKyCaBiet,120,true);
         editor.Picker("Dãy kệ / ngăn",item?.IdViTri is null?"":$"{item.DayKe} / {item.Ngan}",box=>
@@ -59,5 +61,26 @@ public sealed class CopyForm : CatalogListForm<CopyItem>
         });
         if(editor.ShowDialog(this)!=DialogResult.OK)return null;
         return new(item?.IdBanTaiLieu??0,titleId,item?.SoDangKyCaBiet??"",item?.MaVach??"",locationId,callNumber.Text,((CatalogChoice)state.SelectedItem!).Code,((CatalogChoice)condition.SelectedItem!).Code,amount,date.Checked?DateOnly.FromDateTime(date.Value):null,Revision:item?.Revision??"");
+    }
+
+    protected override async Task<bool> HandleSaveErrorAsync(CopyItem attempted, Exception ex)
+    {
+        if(!ex.Message.Contains("MARC21",StringComparison.OrdinalIgnoreCase))return false;
+        if(UiDialog.Show(this,ex.Message+"\n\nBạn có muốn chuyển ngay sang cửa sổ Biên mục thư mục (MARC21) để kiểm tra biểu ghi không?","Cần kiểm tra biểu ghi MARC21",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)
+            return true;
+        TitleItem? target=_lastEditedTitle is { } cached && cached.IdDauTaiLieu==attempted.IdDauTaiLieu ? cached : null;
+        if(target is null)
+        {
+            try
+            {
+                var found=await Controller.CallAsync<TitleItem[]>("TV2_TITLE_LIST",new CatalogQuery(attempted.IdDauTaiLieu.ToString()),Session);
+                target=found.FirstOrDefault(t=>t.IdDauTaiLieu==attempted.IdDauTaiLieu);
+            }
+            catch { }
+        }
+        if(target is not null)MarcForm.StageTitle(target);
+        if(TopLevelControl is ThuVienDAU.Forms.MainForm)ThuVienDAU.Presentation.NativeLayouts.Navigate(this,"marc");
+        else{using var marc=new MarcForm(Session);marc.ShowDialog(this);}
+        return true;
     }
 }

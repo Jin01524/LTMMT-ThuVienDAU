@@ -65,6 +65,8 @@ public abstract class CatalogListForm<T> : StyledForm where T : class
     protected override void ConfigureWorkspace() => NativeLayouts.Configure(this, "catalog-list", new Dictionary<string,Control>{{"Grid",Grid},{"query",query},{"toolbar",toolbar},{"status",status}});
     protected abstract T? EditItem(T? item);
     protected virtual void Loaded(T[] rows) { }
+    protected virtual Task<bool> OnSavedAsync(T saved, bool isNew) => Task.FromResult(false);
+    protected virtual Task<bool> HandleSaveErrorAsync(T attempted, Exception ex) => Task.FromResult(false);
     private async Task LoadRows(bool keepPage=false)
     {
         if(busy)return; SetBusy(true);
@@ -93,13 +95,19 @@ public abstract class CatalogListForm<T> : StyledForm where T : class
         var item=EditItem(selected);if(item is null)return;SetBusy(true);
         T? saved=null;
         try { saved=await Controller.CallAsync<T>(saveCommand,item,Session); if(!IsDisposed) status.Text="Đã lưu và ghi nhật ký."; }
-        catch(Exception ex) when(ex is InvalidOperationException or IOException or SocketException or JsonException or OperationCanceledException) { ShowError(ex); }
+        catch(Exception ex) when(ex is InvalidOperationException or IOException or SocketException or JsonException or OperationCanceledException)
+        {
+            SetBusy(false);
+            if(!await HandleSaveErrorAsync(item, ex)) ShowError(ex);
+            return;
+        }
         finally { SetBusy(false); }
         if(!IsDisposed&&saved is not null)
         {
             await LoadRows(keepPage:true);
             if(!IsDisposed)
             {
+                if(await OnSavedAsync(saved, selected is null)) return;
                 var actionText=selected is null?"Đã thêm mới":"Đã cập nhật";
                 var msg=saved switch
                 {

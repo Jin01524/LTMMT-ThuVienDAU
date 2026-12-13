@@ -47,8 +47,28 @@ public sealed partial class CirculationService(ICatalogSessionResolver sessions,
         var rows = await s.Rows("SELECT IdDocGia FROM ChiTietPhieuMuon WHERE IdChiTietMuon=@id", ct, ("id", id));
         return rows.Count == 1 ? Id(rows[0], "IdDocGia") : throw new InvalidOperationException("Khoản mượn không tồn tại.");
     }
+    private async Task<bool> AutoUnlockExpiredSuspensionAsync(CatalogStore s, int readerId, CancellationToken ct)
+    {
+        var expired = await s.Rows(
+            "SELECT IdDocGia, KhoaDen, LyDoKhoa FROM DocGia WHERE IdDocGia=@id AND DuocMuon=0 AND KhoaDen IS NOT NULL AND KhoaDen<=@now FOR UPDATE",
+            ct, ("id", readerId), ("now", Now));
+        if (expired.Count == 0) return false;
+        await s.Execute("UPDATE DocGia SET DuocMuon=1, KhoaDen=NULL, LyDoKhoa=NULL WHERE IdDocGia=@id", ct, ("id", readerId));
+        await s.Execute(
+            "INSERT INTO NhatKy(IdTaiKhoan,HanhDong,BangDuLieu,KhoaBanGhi,ChiTiet) VALUES(NULL,'MO_KHOA_MUON_TU_DONG','DocGia',@id,JSON_OBJECT('LyDo','Hết thời hạn đình chỉ'))",
+            ct, ("id", readerId.ToString()));
+        return true;
+    }
     private async Task CheckReader(CatalogStore s, Dictionary<string, object?> reader, bool renewing, CancellationToken ct, int fulfillingReservations = 0)
     {
+        int id = Id(reader, "IdDocGia");
+        if (reader["TrangThaiHoSo"]?.ToString() == "HOAT_DONG" && !Convert.ToBoolean(reader["DuocMuon"])
+            && await AutoUnlockExpiredSuspensionAsync(s, id, ct))
+        {
+            reader["DuocMuon"] = true;
+            reader["KhoaDen"] = DBNull.Value;
+            reader["LyDoKhoa"] = DBNull.Value;
+        }
         if (reader["TrangThaiHoSo"]?.ToString() != "HOAT_DONG" || !Convert.ToBoolean(reader["DuocMuon"]))
         {
             var blockedUntil = reader["KhoaDen"] is null or DBNull ? (DateTime?)null : Convert.ToDateTime(reader["KhoaDen"]);
@@ -56,7 +76,6 @@ public sealed partial class CirculationService(ICatalogSessionResolver sessions,
                 ? $"Hồ sơ đang bị đình chỉ/khóa quyền mượn đến hết {until:dd/MM/yyyy}; liên hệ Thủ thư."
                 : "Hồ sơ hoặc quyền mượn đang bị khóa; liên hệ Thủ thư.");
         }
-        int id = Id(reader, "IdDocGia");
         var debt = await s.Rows("SELECT IdViPham FROM ViPham WHERE IdDocGia=@id AND TrangThai='CHUA_XU_LY' AND SoTien>0 LIMIT 1", ct, ("id", id));
         if (debt.Count > 0) throw new InvalidOperationException("Cần thanh toán khoản phạt/bồi thường chưa xử lý.");
         var overdue = await s.Rows("SELECT IdChiTietMuon FROM ChiTietPhieuMuon WHERE IdDocGia=@id AND TrangThai='DANG_MUON' AND HanTra<@now LIMIT 1", ct, ("id", id), ("now", Now));
@@ -102,6 +121,13 @@ public sealed partial class CirculationService(ICatalogSessionResolver sessions,
             if (!staff && !(feedback && role == "DOC_GIA")) throw new UnauthorizedAccessException("Không có quyền sử dụng chức năng này.");
             if (request.Command == "TV3_VIOLATION_VOID" && role != "QUAN_LY_THU_VIEN") throw new UnauthorizedAccessException("Chỉ Quản lý thư viện được hủy hiệu lực phiếu phạt.");
             if (role == "QUAN_LY_THU_VIEN" && request.Command is "TV3_FEEDBACK_SUBMIT" or "TV3_FEEDBACK_PROCESS") throw new UnauthorizedAccessException("Quản lý thư viện chỉ xem danh sách phản hồi.");
+            if (request.Command is "TV3_READER_LOOKUP" or "TV3_COPY_LOOKUP" or "TV3_BORROW"
+                or "TV3_RETURN_LOOKUP" or "TV3_RETURN" or "TV3_RENEW_LIST" or "TV3_RENEW"
+                or "TV3_RESERVE_TITLE_LOOKUP" or "TV3_RESERVE_LIST" or "TV3_RESERVE_CREATE"
+                or "TV3_RESERVE_CONFIRM_LOAN" or "TV3_RESERVE_CANCEL")
+            {
+                await ExpireOverdueReadyReservationsAsync(s, actor, Now, ct);
+            }
             object result = request.Command switch
             {
                 "TV3_READER_LOOKUP" => await LookupReader(s, Read<CirculationQuery>(request).Keyword, ct),
@@ -119,7 +145,7 @@ public sealed partial class CirculationService(ICatalogSessionResolver sessions,
                 "TV3_HISTORY" => await History(s, Read<LoanHistoryFilter>(request), ct),
                 "TV3_VIOLATION_CANDIDATES" => await Candidates(s, Read<CirculationQuery>(request).Keyword, ct),
                 "TV3_VIOLATION_CREATE" => await CreateViolation(s, Read<CreateViolationInput>(request), actor, ct),
-                "TV3_UNPAID" => await Unpaid(s, Read<CirculationQuery>(request).Keyword, ct),
+                "TV3_UNPAID" => await Unpaid(s, Read<CirculationQuery>(request), ct),
                 "TV3_COLLECT" => await Collect(s, Read<CollectFineRequest>(request), actor, accounts[0]["TenDangNhap"]!.ToString()!, ct),
                 "TV3_VIOLATION_LIST" => await Violations(s, Read<CirculationQuery>(request), ct),
                 "TV3_VIOLATION_VOID" => await Void(s, Read<VoidViolationRequest>(request), actor, accounts[0]["TenDangNhap"]!.ToString()!, ct),

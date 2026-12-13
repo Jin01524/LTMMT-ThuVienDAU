@@ -20,6 +20,12 @@ public sealed partial class CirculationService
             FROM DocGia d WHERE d.MaDinhDanhTruong=@code
             """, ct, ("code", code.Trim()), ("now", Now));
         if (rows.Count != 1) throw new InvalidOperationException("Không tìm thấy độc giả theo mã trường.");
+        if (rows[0]["ProfileStatus"]?.ToString() == "HOAT_DONG" && !Convert.ToBoolean(rows[0]["CanBorrow"])
+            && await AutoUnlockExpiredSuspensionAsync(s, Id(rows[0], "ReaderId"), ct))
+        {
+            rows[0]["CanBorrow"] = true;
+            rows[0]["LockReason"] = "";
+        }
         var result = Map<BorrowReaderLookup>(rows[0]);
         result.MaxBorrowLimit = result.ReaderType == "SINH_VIEN" ? Rules.StudentMaxBooks : Rules.StaffMaxBooks;
         result.LoanDays = result.ReaderType == "SINH_VIEN" ? Rules.StandardStudentDays : Rules.StandardStaffDays;

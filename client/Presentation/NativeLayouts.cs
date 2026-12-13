@@ -148,7 +148,7 @@ public static partial class NativeLayouts
     {
         var scan=p.Button("_btnScan","Tìm và thêm sách trả");
         var fields=Ui.Stack(new UiColumns(p.Field("_txtBarcode","Mã ĐKCB"),p.Field("_cboOutcome","Kết quả trả")),p.Field("_txtNote","Ghi chú tình trạng"),Ui.Actions(scan,p.Button("_btnRemove","Bỏ khỏi danh sách")));
-        p.Page("",Ui.Stack(Ui.Card("Tìm bản sách và kết quả trả",fields,1),Ui.Card("Danh sách chờ ghi nhận",Ui.Stack(p.Grid("_grid",280),p.Text("_lblSummary",46)),2)),"",p.Button("_btnReset","Làm danh sách mới"),p.Button("_btnSubmit","Ghi nhận danh sách trả",true));
+        p.Page("",Ui.Stack(Ui.Card("Tìm bản sách và kết quả trả",fields,1),Ui.Card("Danh sách chờ ghi nhận",Ui.Stack(p.Grid("_grid",280),p.Text("_lblSummary",46)),2)),"",p.Button("_btnReset","Làm danh sách mới"),p.Button("_btnGoViolations","Chuyển sang trang vi phạm"),p.Button("_btnSubmit","Ghi nhận danh sách trả",true));
     }
     private static void Renew(PageParts p)=>p.Page("",Ui.Stack(Ui.Card("Các khoản mượn đang mở",Ui.Stack(p.Field("keyword","Mã độc giả / số ĐKCB"),p.Actions("Tìm kiếm"),p.Grid("grid",270))),Ui.Card("Hạn trả mới và căn cứ",Ui.Stack(p.Text("limitHint",32),new UiColumns(p.Field("newDue","Hạn trả mới *"),p.Field("reason","Căn cứ gia hạn *")),p.Text("confirmed",42)))),"",p.Button("save","Xác nhận gia hạn",true));
     private static void History(PageParts p)
@@ -159,8 +159,8 @@ public static partial class NativeLayouts
     }
     private static void Collection(PageParts p)
     {
-        var left=Ui.Card("Khoản chưa thanh toán",Ui.Stack(p.Field("_txtKeyword","Mã độc giả / họ tên"),Ui.Actions(p.Button("_btnSearch","Tìm kiếm")),p.Grid("_grid",340)));
-        var right=Ui.Card("Xác nhận thu tiền",Ui.Stack(p.Field("_cboMethod","Hình thức đã nhận"),p.Field("_txtNote","Ghi chú / tham chiếu thu"),p.Text("_lblTotal",70),Ui.Note("Chọn nhiều khoản chưa thu của cùng một độc giả; thu đủ tổng các phiếu đã chọn.","warn")));
+        var left=Ui.Card("Danh sách vi phạm & thu tiền",Ui.Stack(new UiColumns(p.Field("_txtKeyword","Mã độc giả / họ tên / số ĐKCB / mã VP"),p.Field("_cboStatusFilter","Trạng thái")),Ui.Actions(p.Button("_btnSearch","Tìm kiếm")),p.Grid("_grid",340)));
+        var right=Ui.Card("Xác nhận thu tiền",Ui.Stack(p.Field("_cboMethod","Hình thức đã nhận"),p.Field("_txtNote","Ghi chú / tham chiếu thu"),p.Text("_lblTotal",70),Ui.Note("Các vi phạm đã xử lý / đã hủy vẫn hiển thị để đối chiếu. Chỉ tick chọn thu các khoản Chưa xử lý của cùng một độc giả.","warn")));
         p.Page("",new UiColumns(left,right){FirstFraction=.6f,StackBelow=850},"",p.Button("_btnCollect","Xác nhận đã thu tiền",true));
     }
     private static void Violations(PageParts p,Circulation.VP01.ViolationCalcForm form)
@@ -189,22 +189,37 @@ public static partial class NativeLayouts
         nextBtn.Name="violationNextButton";
         var confirmBtn=p.Button("save","Xác nhận",true);
         var stack=Ui.Stack(stepIndicator,list,fields);
+        var historyCard=Ui.Card("Danh sách phiếu vi phạm đã lập (kể cả đã xử lý & đã hủy)",Ui.Stack(
+            new UiColumns(p.Field("historyKeyword","Mã độc giả / họ tên / số ĐKCB / mã VP"),p.Field("historyStatusFilter","Trạng thái")),
+            Ui.Actions(p.Button("historySearch","Tìm kiếm")),
+            p.Grid("historyGrid",340)));
+
+        var tabs=new TabControl{Name="violationsTabs",Height=UiTheme.Px(620)};
+        var createTab=new TabPage("Lập phiếu vi phạm"){AutoScroll=true,BackColor=UiTheme.Canvas,Padding=UiTheme.Insets(10)};
+        var listTab=new TabPage("Danh sách vi phạm đã lập"){AutoScroll=true,BackColor=UiTheme.Canvas,Padding=UiTheme.Insets(10)};
+        stack.Dock=DockStyle.Top;
+        historyCard.Dock=DockStyle.Top;
+        createTab.Controls.Add(stack);
+        listTab.Controls.Add(historyCard);
+        tabs.TabPages.AddRange([createTab,listTab]);
 
         void ApplyStep(int step)
         {
+            bool onCreate=tabs.SelectedIndex==0;
             stepIndicator.Text=step==1
                 ?"Bước 1 / 2 · Nhập tìm kiếm, chọn khoản vi phạm rồi bấm Lập vi phạm"
                 :"Bước 2 / 2 · Nhập hình thức bồi thường, giá, chi phí, căn cứ quyết định rồi bấm Xác nhận";
             list.Visible=step==1;
             fields.Visible=step==2;
-            view.Visible=p.Role=="QUAN_LY_THU_VIEN"&&step==1;
-            nextBtn.Visible=step==1;
+            view.Visible=onCreate&&p.Role=="QUAN_LY_THU_VIEN"&&step==1;
+            nextBtn.Visible=onCreate&&step==1;
             nextBtn.Enabled=form.HasSelection;
-            backBtn.Visible=step==2;
-            confirmBtn.Visible=step==2;
+            backBtn.Visible=onCreate&&step==2;
+            confirmBtn.Visible=onCreate&&step==2;
             stack.PerformLayout();
         }
 
+        tabs.SelectedIndexChanged+=(_,_)=>ApplyStep(form.UiStep);
         form.StepChanged+=ApplyStep;
         form.SelectionStateChanged+=()=>{nextBtn.Enabled=form.HasSelection;};
         var buttons=new List<Button>();
@@ -213,12 +228,13 @@ public static partial class NativeLayouts
         buttons.Add(nextBtn);
         buttons.Add(confirmBtn);
         ApplyStep(1);
-        p.Page("",stack,"",buttons.ToArray());
+        p.Page("",tabs,"",buttons.ToArray());
     }
     private static void VoidViolation(PageParts p)
     {
         var danger=p.Button("_btnVoid","Hủy hiệu lực phiếu");UiTheme.DangerButton(danger);
-        p.Page("",Ui.Stack(Ui.Card("Phiếu vi phạm",Ui.Stack(p.Field("_txtKeyword","Mã độc giả / số phiếu"),p.Text("_chkShowVoided",32),Ui.Actions(p.Button("_btnSearch","Tìm kiếm")),p.Grid("_grid",330))),Ui.Card("Căn cứ hủy hiệu lực",p.Field("_txtReason","Lý do hủy *"))),"",danger);
+        p.Get<CheckBox>("_chkShowVoided").Visible=false;
+        p.Page("",Ui.Stack(Ui.Card("Danh sách vi phạm (kể cả đã xử lý & đã hủy)",Ui.Stack(new UiColumns(p.Field("_txtKeyword","Mã độc giả / họ tên / số ĐKCB / mã VP"),p.Field("_cboStatusFilter","Trạng thái")),Ui.Actions(p.Button("_btnSearch","Tìm kiếm")),p.Grid("_grid",330))),Ui.Card("Hủy hiệu lực phiếu vi phạm (chỉ áp dụng phiếu chưa hủy)",p.Field("_txtReason","Lý do hủy *"))),"",danger);
     }
     private static void Room(PageParts p)
     {
@@ -233,17 +249,18 @@ public static partial class NativeLayouts
         var submit=p.Button("_btnSubmit","Gửi phản hồi",true);
         var process=p.Button("_btnProcess","Đánh dấu đã xử lý",true);
         var send=Ui.Card("Gửi phản hồi",Ui.Stack(new UiColumns(p.Field("_txtReaderCode","Mã trường người gửi *"),p.Field("_cboType","Loại nội dung")),new UiColumns(p.Field("_txtSubject","Tiêu đề *"),p.Field("_numTitleId","Mã đầu tài liệu (0: không gắn)")),p.Field("_numRating","Điểm đánh giá (1–5)"),p.Field("_txtContent","Nội dung *",100),Ui.Actions(submit)));
-        var list=Ui.Card(p.Role=="DOC_GIA"?"Phản hồi của tôi":"Danh sách phản hồi",Ui.Stack(new UiColumns(p.Field("_txtSearch","Tìm mã / tên / tiêu đề"),p.Field("_cboFilterType","Loại")),p.Field("_cboFilterStatus","Trạng thái"),Ui.Actions(p.Button("_btnLoad","Tìm kiếm")),p.Grid("_grid",280)));
+        var statusFilter=p.Field("_cboFilterStatus","Trạng thái");
+        statusFilter.Visible=false;
+        var list=Ui.Card(p.Role=="DOC_GIA"?"Phản hồi của tôi":"Danh sách phản hồi",Ui.Stack(new UiColumns(p.Field("_txtSearch","Tìm mã / tên / tiêu đề"),p.Field("_cboFilterType","Loại")),Ui.Actions(p.Button("_btnLoad","Tìm kiếm")),p.Grid("_grid",300)));
         var processCard=Ui.Card("Xử lý phản hồi",Ui.Stack(p.Field("_cboProcessStatus","Trạng thái xử lý"),p.Field("_txtReply","Nội dung phản hồi *",95),Ui.Actions(process)));
         var isManager=p.Role=="QUAN_LY_THU_VIEN";
-        var canProcess=p.Role=="THU_THU";
         var children=new List<Control>();
         if(!isManager)children.Add(send);
         else{submit.Visible=false;send.Visible=false;}
         children.Add(list);
-        if(canProcess)children.Add(processCard);
-        else{process.Visible=false;processCard.Visible=false;}
-        p.Form.Disposed+=(_,_)=>{if(send.Parent is null&&!send.IsDisposed)send.Dispose();if(processCard.Parent is null&&!processCard.IsDisposed)processCard.Dispose();};
+        process.Visible=false;
+        processCard.Visible=false;
+        p.Form.Disposed+=(_,_)=>{if(send.Parent is null&&!send.IsDisposed)send.Dispose();if(statusFilter.Parent is null&&!statusFilter.IsDisposed)statusFilter.Dispose();if(processCard.Parent is null&&!processCard.IsDisposed)processCard.Dispose();};
         p.Page("",Ui.Stack(children.ToArray()),"");
     }
     private static void CirculationReport(PageParts p)=>p.Page("",Ui.Stack(new UiColumns(p.Field("_dtFrom","Từ ngày"),p.Field("_dtTo","Đến ngày")),Ui.Actions(p.Button("_btnLoad","Xem báo cáo",true)),new UiColumns(Ui.Card("Lưu thông",p.Text("_lblCardCirculation",160)),Ui.Card("Quá hạn / phòng đọc",p.Text("_lblCardOverdueRoom",160)),Ui.Card("Khoản thu",p.Text("_lblCardFinance",160))),Ui.Card("Chi tiết theo ngày",p.Grid("_grid",300))),"");
@@ -284,12 +301,12 @@ public static partial class NativeLayouts
     private static void Provision(PageParts p)
     {
         var accountGrid=p.Get<DataGridView>("grid");
-        accountGrid.DataBindingComplete+=(_,_)=>{if(accountGrid.Columns["ReaderId"] is DataGridViewColumn rid)rid.HeaderText="ID độc giả";};
-        var roles=p.Get<ComboBox>("roleBox");var reader=p.Get<NumericUpDown>("readerIdBox");var profile=new TextBox{ReadOnly=true,PlaceholderText="Chọn mã trường / họ tên"};
-        var choose=Ui.Button("Chọn độc giả",()=>{if(p.Form.TopLevelControl is not Forms.MainForm main||main.CurrentSession is null)return;using var picker=new ReaderPicker(main.CurrentSession.SessionId);if(picker.ShowDialog(p.Form)==DialogResult.OK&&picker.Selection is { } selected){reader.Value=selected.ReaderId;profile.Text=selected.SchoolId+" · "+selected.Name;}});
-        void RoleChanged(){reader.Enabled=roles.SelectedItem?.ToString()=="DOC_GIA";choose.Enabled=profile.Enabled=reader.Enabled;}
-        roles.SelectedIndexChanged+=(_,_)=>RoleChanged();reader.ValueChanged+=(_,_)=>{if(reader.Value==0)profile.Clear();};RoleChanged();
-        p.Page("",Ui.Stack(Ui.Card("Cấp tài khoản",Ui.Stack(new UiColumns(p.Field("usernameBox","Tên đăng nhập *"),p.Field("roleBox","Vai trò *")),new UiInputRow(Ui.Field("Hồ sơ trường (bắt buộc với Độc giả)",profile),choose),new UiColumns(p.Field("passwordBox","Mật khẩu ban đầu *"),p.Field("confirmPasswordBox","Nhập lại mật khẩu *")),Ui.Note("Mật khẩu từ 8–256 ký tự."))),Ui.Card("Danh sách tài khoản",p.Grid("grid",260))),"",p.Take("Cấp tài khoản","Cấp tài khoản",true));
+        accountGrid.DataBindingComplete+=(_,_)=>{if(accountGrid.Columns["ReaderId"] is DataGridViewColumn rid){rid.HeaderText="ID độc giả";rid.Visible=false;}};
+        p.Get<ComboBox>("roleBox");
+        var reader=p.Get<NumericUpDown>("readerIdBox");
+        reader.Enabled=false;
+        reader.Visible=false;
+        p.Page("",Ui.Stack(Ui.Card("Cấp tài khoản cán bộ",Ui.Stack(new UiColumns(p.Field("usernameBox","Tên đăng nhập *"),p.Field("roleBox","Vai trò cán bộ *")),new UiColumns(p.Field("passwordBox","Mật khẩu ban đầu *"),p.Field("confirmPasswordBox","Nhập lại mật khẩu *")),Ui.Note("Quản trị chỉ cấp tài khoản cán bộ (mật khẩu từ 8–256 ký tự). Tài khoản độc giả được cấp khi nhập danh sách trường."))),Ui.Card("Danh sách tài khoản",p.Grid("grid",280))),"",p.Take("Cấp tài khoản","Cấp tài khoản",true));
     }
     private static void Import(PageParts p)
     {
@@ -372,7 +389,7 @@ public static partial class NativeLayouts
         var titleInfo=p.Text("titleSummary",26);
         titleInfo.ForeColor=UiTheme.Muted;
 
-        var card1=Ui.Card("Hồ sơ đề tài",Ui.Stack(Ui.Actions(choose,p.Take("Tải lại","Tải lại")),titleInfo,new UiColumns(p.Field("major","Ngành đào tạo"),p.Field("course","Khóa học"))),step:1);
+        var card1=Ui.Card("Hồ sơ đề tài",Ui.Stack(new UiColumns(p.Field("newTitleName","Tên đồ án / luận văn *"),p.Field("newTitleType","Loại tài liệu *")),Ui.Actions(choose,p.Take("Tải lại","Tải lại")),titleInfo,new UiColumns(p.Field("major","Ngành đào tạo *"),p.Field("course","Khóa học *"))),step:1);
         var card2=Ui.Card("Thành viên và hướng dẫn",Ui.Stack(p.Actions("Thêm sinh viên","Thêm hướng dẫn","Bỏ thành viên"),p.Grid("members",240)),step:2);
         var card3=Ui.Card("Tệp PDF & Lưu hồ sơ",Ui.Stack(Ui.Grid(p.Get<Control>("files"),170),p.Actions("Thêm PDF","Tải/mở PDF"),Ui.Note("Đính kèm tệp PDF đồ án/luận văn (tối đa 20 MiB/tệp, tùy chọn), sau đó bấm 'Lưu hồ sơ đề tài' để lưu toàn bộ thông tin.")),step:3);
 

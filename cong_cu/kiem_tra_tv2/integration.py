@@ -101,7 +101,12 @@ try:
  check(not request('TV2_COPY_SAVE',item|{'soDangKyCaBiet':'TV2-DK02'},token)['success'],'TL04 duplicate barcode rejected')
  for override,label in [({'idDauTaiLieu':9999999},'unknown title'),({'idViTri':9999999},'unknown location'),({'giaBia':-1},'negative price'),({'giaBia':1.5},'fractional price'),({'giaBia':1000000000000},'price overflow'),({'trangThai':'DANG_MUON'},'loan status'),({'trangThai':'THANH_LY'},'disposal status'),({'trangThai':'SAN_SANG'},'ready without position'),({'trangThai':'HU_HONG'},'damaged state without damaged condition')]:
   check(not request('TV2_COPY_SAVE',copy|override,token)['success'],'TL04 rejects '+label)
- a=request('TV2_COPY_SAVE',copy|{'idViTri':loc2['idViTri'],'kyHieuXepGia':'004.1 TV2','trangThai':'SAN_SANG','giaBia':120000,'ngayNhap':'2026-11-23'},token);check(a['success'],'TL04 make copy ready with location call number price and date');ready=a['data']
+ check(not request('TV2_COPY_SAVE',copy|{'idViTri':loc2['idViTri'],'kyHieuXepGia':'004.1 TV2','trangThai':'SAN_SANG','giaBia':120000,'ngayNhap':'2026-11-23'},token)['success'],'TL04 rejects SAN_SANG until MARC record is checked')
+ marc=request('TV2_MARC_GET',{'idDauTaiLieu':updated['idDauTaiLieu']},token)['data']
+ marc_fields=[{'NhanTruong':'001','NoiDungDieuKhien':'DAU-1'},{'NhanTruong':'005','NoiDungDieuKhien':'20261125000000.0'},{'NhanTruong':'008','NoiDungDieuKhien':'261125s2026    vm            000 0 vie  '.ljust(40)[:40]},{'NhanTruong':'245','ChiThi1':'0','ChiThi2':'0','TruongCon':[{'MaTruongCon':'a','NoiDung':'Da cap nhat'}]},{'NhanTruong':'082','ChiThi1':'1','ChiThi2':'4','TruongCon':[{'MaTruongCon':'a','NoiDung':'004.1'},{'MaTruongCon':'2','NoiDung':'23'}]}]
+ marc_save_res=request('TV2_MARC_SAVE',marc|{'truong':marc_fields},token);check(marc_save_res['success'],'TL04 fixture MARC save: '+str(marc_save_res.get('error')));marc=marc_save_res['data']
+ marc_chk_res=request('TV2_MARC_CHECK',{'idDauTaiLieu':updated['idDauTaiLieu'],'phienBan':marc['phienBan'],'phienBanHoSo':marc['phienBanHoSo']},token);check(marc_chk_res['success'],'TL04 fixture MARC check: '+str(marc_chk_res.get('error')));marc=marc_chk_res['data']
+ a=request('TV2_COPY_SAVE',copy|{'idViTri':loc2['idViTri'],'kyHieuXepGia':'004.1 TV2','trangThai':'SAN_SANG','giaBia':120000,'ngayNhap':'2026-11-23'},token);check(a['success'],'TL04 make copy ready with checked MARC, location, call number, price and date');ready=a['data']
  check(ready['dayKe']=='KE-A' and ready['ngan']=='02' and ready['ngayNhap']=='2026-11-23','TL04 joins shelf and roundtrips date')
  check(not request('TV2_COPY_SAVE',copy|{'giaBia':130000},token)['success'],'TL04 stale copy edit rejected')
  with ThreadPoolExecutor(max_workers=2) as pool:

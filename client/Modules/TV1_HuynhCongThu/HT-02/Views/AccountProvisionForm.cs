@@ -49,10 +49,10 @@ public sealed partial class AccountProvisionForm : StyledForm
         confirmPasswordBox.Left = 24; confirmPasswordBox.Top = 170; confirmPasswordBox.Width = 280; confirmPasswordBox.UseSystemPasswordChar = true;
         var roleLabel = new Label { Text = "Vai trò", Left = 24, Top = 208, Width = 280 };
         roleBox.Left = 24; roleBox.Top = 230; roleBox.Width = 280; roleBox.DropDownStyle = ComboBoxStyle.DropDownList;
-        roleBox.Items.AddRange(["QUAN_TRI", "QUAN_LY_THU_VIEN", "BIEN_MUC", "THU_THU", "DOC_GIA"]);
+        roleBox.Items.AddRange(["QUAN_TRI", "QUAN_LY_THU_VIEN", "BIEN_MUC", "THU_THU"]);
         roleBox.SelectedIndex = 0;
-        var readerLabel = new Label { Text = "Id hồ sơ độc giả (bắt buộc với DOC_GIA)", Left = 24, Top = 268, Width = 280 };
-        readerIdBox.Left = 24; readerIdBox.Top = 290; readerIdBox.Width = 280;
+        var readerLabel = new Label { Text = "Id hồ sơ độc giả", Left = 24, Top = 268, Width = 280, Visible = false };
+        readerIdBox.Left = 24; readerIdBox.Top = 290; readerIdBox.Width = 280; readerIdBox.Visible = false;
         readerIdBox.Minimum = 0; readerIdBox.Maximum = int.MaxValue;
 
         var createButton = new Button
@@ -104,12 +104,11 @@ public sealed partial class AccountProvisionForm : StyledForm
 
         var role = roleBox.SelectedItem?.ToString();
         if (role is null) return;
-        var readerId = role == "DOC_GIA" && readerIdBox.Value > 0 ? (int?)readerIdBox.Value : null;
 
         try
         {
             await authenticationService.ProvisionAccountAsync(new ProvisionAccountRequest(
-                sessionContext.Current.SessionId, usernameBox.Text, passwordBox.Text, role, readerId));
+                sessionContext.Current.SessionId, usernameBox.Text, passwordBox.Text, role, null));
             usernameBox.Clear(); passwordBox.Clear(); confirmPasswordBox.Clear(); readerIdBox.Value = 0;
             await LoadAsync();
             UiDialog.Show(this, "Cấp tài khoản thành công.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);

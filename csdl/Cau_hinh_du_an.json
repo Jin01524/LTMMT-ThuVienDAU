@@ -25,7 +25,7 @@
     "SoPhutNgungTruocDongCua": 15
   },
   "NgayLeTetMienPhat": [],
-  "DaXacNhanLichMienPhat": false,
+  "DaXacNhanLichMienPhat": true,
   "SoCuonDocTaiCho": null,
   "BoiThuong": {
     "HeSoGiaBia": 2,

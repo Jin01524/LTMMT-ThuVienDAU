@@ -11,8 +11,9 @@ namespace ThuVienDAU.Circulation.VP03
     {
         private readonly VoidViolationService _service;
 
-        private readonly TextBox _txtKeyword = new TextBox { Width = 220 };
-        private readonly CheckBox _chkShowVoided = new CheckBox { Text = "Hiển thị cả phiếu đã hủy", AutoSize = true, Padding = new Padding(6, 5, 0, 0) };
+        private readonly TextBox _txtKeyword = new TextBox { Width = 220, PlaceholderText = "Mã thẻ / họ tên / số ĐKCB / nhan đề / mã VP" };
+        private readonly ComboBox _cboStatusFilter = new ComboBox { Width = 170, DropDownStyle = ComboBoxStyle.DropDownList };
+        private readonly CheckBox _chkShowVoided = new CheckBox { Text = "Hiển thị cả phiếu đã hủy", Checked = true, Visible = false, AutoSize = true, Padding = new Padding(6, 5, 0, 0) };
         private readonly Button _btnSearch = new Button { Text = "Tìm kiếm", Width = 120 };
 
         private readonly DataGridView _grid = new DataGridView
@@ -34,25 +35,31 @@ namespace ThuVienDAU.Circulation.VP03
         {
             _service = new VoidViolationService(session);
             _pager = ThuVienDAU.Presentation.UiGridPager.Attach(_grid, 330);
-            Text = "VP-03 · Hủy hiệu lực phiếu phạt (Chỉ Quản lý thư viện - TV03)";
+            Text = "VP-03 · Danh sách và hủy hiệu lực phiếu vi phạm (Quản lý thư viện)";
             Size = new Size(1040, 580);
             StartPosition = FormStartPosition.CenterParent;
+
+            _cboStatusFilter.Items.AddRange(new object[] { "Tất cả trạng thái", "Chưa xử lý", "Đã xử lý", "Đã hủy hiệu lực" });
+            _cboStatusFilter.SelectedIndex = 0;
 
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, Padding = new Padding(12) };
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            var grpTop = new GroupBox { Text = "1. Tra cứu biên bản / phiếu phạt", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
+            var grpTop = new GroupBox { Text = "1. Tra cứu danh sách vi phạm (kể cả đã xử lý)", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
             var topRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-            topRow.Controls.Add(new Label { Text = "Mã thẻ / Họ tên / Mã VP:", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
+            topRow.Controls.Add(new Label { Text = "Mã thẻ / Họ tên / ĐKCB / Mã VP:", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
             topRow.Controls.Add(_txtKeyword);
+            topRow.Controls.Add(new Label { Text = "Trạng thái:", AutoSize = true, Padding = new Padding(8, 6, 0, 0) });
+            topRow.Controls.Add(_cboStatusFilter);
             topRow.Controls.Add(_chkShowVoided);
             topRow.Controls.Add(_btnSearch);
             grpTop.Controls.Add(topRow);
 
             _grid.Columns.Add("Id", "Mã VP");
             _grid.Columns.Add("Reader", "Độc giả");
+            _grid.Columns.Add("Book", "Tài liệu liên quan");
             _grid.Columns.Add("Type", "Loại vi phạm");
             _grid.Columns.Add("Amount", "Số tiền");
             _grid.Columns.Add("Status", "Trạng thái");
@@ -76,6 +83,7 @@ namespace ThuVienDAU.Circulation.VP03
 
             _btnSearch.Click += async (s, e) => await LoadDataAsync();
             _txtKeyword.KeyDown += async (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await LoadDataAsync(); } };
+            _cboStatusFilter.SelectedIndexChanged += (s, e) => RenderGrid(resetPage: true);
             _chkShowVoided.CheckedChanged += async (s, e) => await LoadDataAsync();
             _grid.SelectionChanged += (s, e) => UpdateVoidButton();
             _btnVoid.Click += async (s, e) => await SubmitVoidAsync();
@@ -84,38 +92,21 @@ namespace ThuVienDAU.Circulation.VP03
             ConfigureRefresh(() => LoadDataAsync(keepPage: true));
         }
 
+        private string SelectedStatusCode => _cboStatusFilter.SelectedIndex switch
+        {
+            1 => "CHUA_XU_LY",
+            2 => "DA_XU_LY",
+            3 => "DA_HUY",
+            _ => ""
+        };
+
         private async Task LoadDataAsync(bool keepPage = false)
         {
             try
             {
                 _btnSearch.Enabled = false;
-                _items = await _service.SearchViolationsAsync(_txtKeyword.Text, _chkShowVoided.Checked);
-                _pager.SetManual(_items.Count, (offset, count) =>
-                {
-                    _grid.Rows.Clear();
-                    for (int i = 0; i < count; i++)
-                    {
-                        var x = _items[offset + i];
-                        int idx = _grid.Rows.Add(
-                            $"#{x.ViolationId}",
-                            $"{x.ReaderName} ({x.ReaderCode})",
-                            x.ViolationType,
-                            $"{x.Amount:N0} đ",
-                            x.Status,
-                            x.ReceiptId.HasValue ? $"Phiếu thu #{x.ReceiptId.Value}" : "Chưa thu tiền",
-                            x.CreatedAt.ToString("dd/MM/yyyy HH:mm"),
-                            x.Description);
-                        _grid.Rows[idx].Tag = x;
-
-                        if (x.Status == "DA_HUY")
-                            _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Gray;
-                        else if (x.Status == "DA_XU_LY")
-                            _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkGreen;
-                        else
-                            _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Firebrick;
-                    }
-                    UpdateVoidButton();
-                }, resetPage: !keepPage);
+                _items = await _service.SearchViolationsAsync(_txtKeyword.Text, includeVoided: true);
+                RenderGrid(resetPage: !keepPage);
             }
             catch (Exception ex)
             {
@@ -125,6 +116,45 @@ namespace ThuVienDAU.Circulation.VP03
             {
                 _btnSearch.Enabled = true;
             }
+        }
+
+        private void RenderGrid(bool resetPage)
+        {
+            var statusCode = SelectedStatusCode;
+            var filtered = string.IsNullOrEmpty(statusCode)
+                ? _items
+                : _items.Where(x => string.Equals(x.Status, statusCode, StringComparison.Ordinal)).ToList();
+
+            _pager.SetManual(filtered.Count, (offset, count) =>
+            {
+                _grid.Rows.Clear();
+                for (int i = 0; i < count; i++)
+                {
+                    var x = filtered[offset + i];
+                    var bookText = string.IsNullOrWhiteSpace(x.RegistrationNumber)
+                        ? x.TitleName
+                        : $"[{x.RegistrationNumber}] {x.TitleName}";
+                    int idx = _grid.Rows.Add(
+                        $"#{x.ViolationId}",
+                        $"{x.ReaderName} ({x.ReaderCode})",
+                        bookText,
+                        ThuVienDAU.Circulation.ViolationDisplay.TypeLabel(x.ViolationType),
+                        $"{x.Amount:N0} đ",
+                        ThuVienDAU.Circulation.ViolationDisplay.StatusLabel(x.Status, x.ReceiptId, x.Amount),
+                        x.ReceiptId.HasValue ? $"Phiếu thu #{x.ReceiptId.Value}" : x.Amount <= 0 ? "Không thu tiền" : "Chưa thu tiền",
+                        x.CreatedAt.ToString("dd/MM/yyyy HH:mm"),
+                        x.Description);
+                    _grid.Rows[idx].Tag = x;
+
+                    if (x.Status == "DA_HUY")
+                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Gray;
+                    else if (x.Status == "DA_XU_LY")
+                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkGreen;
+                    else
+                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Firebrick;
+                }
+                UpdateVoidButton();
+            }, resetPage: resetPage);
         }
 
         private void UpdateVoidButton()

@@ -408,6 +408,8 @@ namespace ThuVienDAU.Circulation.VP02
         public string Barcode { get; set; }
         public string RegistrationNumber { get; set; }
         public string TitleName { get; set; }
+        public string Status { get; set; } = "CHUA_XU_LY";
+        public int? ReceiptId { get; set; }
     }
 
     public class CollectFineRequest
@@ -449,6 +451,8 @@ namespace ThuVienDAU.Circulation.VP03
         public int? ReceiptId { get; set; }
         public DateTime CreatedAt { get; set; }
         public string Description { get; set; }
+        public string RegistrationNumber { get; set; } = "";
+        public string TitleName { get; set; } = "";
     }
 
     public class VoidViolationRequest

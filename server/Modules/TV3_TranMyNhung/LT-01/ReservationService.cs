@@ -11,6 +11,62 @@ public sealed partial class CirculationService
         public StudyReservationItem Item { get; init; } = new();
     }
 
+    internal static readonly TimeSpan PickupHoldWindow = TimeSpan.FromDays(2);
+
+    private static async Task ExpireOverdueReadyReservationsAsync(
+        CatalogStore s,
+        int actor,
+        DateTime now,
+        CancellationToken ct)
+    {
+        var active = await LoadReservationsAsync(s, activeOnly: true, ct: ct);
+        var expiredTitleIds = active
+            .Where(r => r.Status == "SAN_SANG_NHAN" && r.ReadyAt.HasValue && now > r.ReadyAt.Value.Add(PickupHoldWindow))
+            .Select(r => r.TitleId)
+            .Distinct()
+            .OrderBy(id => id)
+            .ToList();
+        if (expiredTitleIds.Count == 0) return;
+
+        foreach (var titleId in expiredTitleIds)
+        {
+            var copies = await LockTitleCopiesAsync(s, titleId, ct);
+            var titleReservations = await LoadReservationsAsync(s, titleId: titleId, activeOnly: true, ct: ct);
+            var expired = titleReservations
+                .Where(r => r.Status == "SAN_SANG_NHAN" && r.ReadyAt.HasValue && now > r.ReadyAt.Value.Add(PickupHoldWindow))
+                .OrderBy(r => r.ReservationId)
+                .ToList();
+            foreach (var r in expired)
+            {
+                var deadline = r.ReadyAt!.Value.Add(PickupHoldWindow);
+                await s.Audit(
+                    actor,
+                    "DAT_TRUOC_CAP_NHAT",
+                    "NhatKy",
+                    r.ReservationId.ToString(),
+                    new { status = r.Status, assignedCopyId = r.AssignedCopyId },
+                    new
+                    {
+                        status = "DA_HUY",
+                        titleId,
+                        readerId = r.ReaderId,
+                        assignedCopyId = (int?)null,
+                        loanId = (int?)null,
+                        note = $"Tự động hủy do quá 2 ngày không đến nhận sách (hạn nhận {deadline:dd/MM/yyyy HH:mm}).",
+                        updatedAt = now
+                    },
+                    ct);
+
+                if (r.AssignedCopyId is int copyId)
+                {
+                    var copyRow = copies.FirstOrDefault(c => Id(c, "IdBanTaiLieu") == copyId);
+                    if (copyRow is not null && copyRow["TrangThai"]?.ToString() == "SAN_SANG" && copyRow["TinhTrang"]?.ToString() != "HU_HONG")
+                        await PromoteNextWaitingReservationAsync(s, titleId, copyId, actor, now, ct);
+                }
+            }
+        }
+    }
+
     private static string ReservationStatusLabel(string status) => status switch
     {
         "CHO_SACH" => "Đang chờ sách trả",

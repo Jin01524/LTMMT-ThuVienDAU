@@ -160,6 +160,16 @@ PASS confirmed loan prints official PM slip
 PASS fixture clock 2026-11-26T09:00:00+07:00
 PASS return BINH_THUONG
 PASS return BINH_THUONG
+PASS atomic borrow
+PASS reserve #1 for expiry test
+PASS reserve #2 for expiry promotion test
+PASS return BINH_THUONG
+PASS fixture clock 2026-11-28T09:00:01+07:00
+PASS stale >2-day ready reservation auto-cancels and promotes next waiter
+PASS first reservation auto-cancelled after >2 days
+PASS second reservation promoted automatically to ready
+PASS cancel promoted test reservation
+PASS fixture clock 2026-11-26T09:00:00+07:00
 PASS return BINH_THUONG
 PASS final return closes loan
 PASS atomic borrow
@@ -187,6 +197,10 @@ PASS unpaid violation blocks borrowing
 PASS TV3_UNPAID
 PASS unpaid fine shows chargeable holiday-adjusted days
 PASS collect multiple violations in one receipt
+PASS TV3_UNPAID with flag=True retains processed violations
+PASS collected fine appears with DA_XU_LY and receiptId
+PASS manager searches violation list by SoDangKyCaBiet
+PASS manager violation list shows processed DA_XU_LY items
 PASS receipt total is correct without auto-unlock
 PASS payment preserves manager suspension and avoids KhoaDen constraint failure
 PASS collector identity ignores spoofed payload ID

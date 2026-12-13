@@ -1,12 +1,20 @@
+using ThuVienDAU.Circulation.VP03;
 using ThuVienDAU.Models;
 
 namespace ThuVienDAU.Circulation.VP01;
 
 public sealed partial class ViolationCalcForm : StyledForm
 {
+    private static string? _stagedKeyword;
     private readonly ViolationService service;
+    private readonly VoidViolationService historyService;
+    public static void StagePrefill(string? keyword) => _stagedKeyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
     private readonly TextBox keyword = new() { Width = 200, PlaceholderText = "Mã trường / số ĐKCB" };
     private readonly DataGridView grid = new() { Dock = DockStyle.Fill, ReadOnly = true, AutoGenerateColumns = true, SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false, AllowUserToAddRows = false };
+    private readonly TextBox historyKeyword = new() { Width = 220, PlaceholderText = "Mã thẻ / họ tên / số ĐKCB / mã VP" };
+    private readonly ComboBox historyStatusFilter = new() { Width = 170, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly Button historySearch = new() { Text = "Tìm kiếm", AutoSize = true };
+    private readonly DataGridView historyGrid = new() { Dock = DockStyle.Fill, ReadOnly = true, AutoGenerateColumns = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false, AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill };
     private readonly Label selectedSummary = new() { AutoSize = true, Text = "Chưa chọn khoản vi phạm." };
     private readonly ComboBox method = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
     private readonly NumericUpDown price = new() { Maximum = 499999999999m, Width = 150, ThousandsSeparator = true };
@@ -14,6 +22,8 @@ public sealed partial class ViolationCalcForm : StyledForm
     private readonly TextBox basis = new() { Width = 350, PlaceholderText = "Căn cứ/chi tiết quyết định xử lý" };
     private readonly Button save = new() { Text = "Xác nhận", AutoSize = true };
     private readonly ThuVienDAU.Presentation.UiGridPager pager;
+    private readonly ThuVienDAU.Presentation.UiGridPager historyPager;
+    private List<ViolationLookupItem> historyItems = new();
     private int _uiStep = 1;
 
     private ViolationCandidate? SelectedCandidate => grid.CurrentRow?.DataBoundItem as ViolationCandidate;
@@ -21,9 +31,24 @@ public sealed partial class ViolationCalcForm : StyledForm
 
     public ViolationCalcForm(SessionInfo session)
     {
-        service = new(session); Text = "VP-01 · Quá hạn và bồi thường"; Size = new(1250, 650);
+        service = new(session); historyService = new(session); Text = "VP-01 · Quá hạn và bồi thường"; Size = new(1250, 650);
         pager = ThuVienDAU.Presentation.UiGridPager.Attach(grid, 280);
-        ConfigureRefresh(() => LoadRows(keepPage: true, resetStep: true), () => _uiStep == 2 || (SelectedCandidate is { } selected &&
+        historyPager = ThuVienDAU.Presentation.UiGridPager.Attach(historyGrid, 320);
+        historyStatusFilter.Items.AddRange(new object[] { "Tất cả trạng thái", "Chưa xử lý", "Đã xử lý", "Đã hủy hiệu lực" });
+        historyStatusFilter.SelectedIndex = 0;
+        historyGrid.Columns.Add("Id", "Mã VP");
+        historyGrid.Columns.Add("Reader", "Độc giả");
+        historyGrid.Columns.Add("Book", "Tài liệu liên quan");
+        historyGrid.Columns.Add("Type", "Loại vi phạm");
+        historyGrid.Columns.Add("Amount", "Số tiền");
+        historyGrid.Columns.Add("Status", "Trạng thái");
+        historyGrid.Columns.Add("CreatedAt", "Ngày lập");
+        historyGrid.Columns.Add("Desc", "Căn cứ & Lịch sử xử lý");
+        ConfigureRefresh(async () =>
+        {
+            await LoadRows(keepPage: true, resetStep: true);
+            await LoadHistoryRows(keepPage: true);
+        }, () => _uiStep == 2 || (SelectedCandidate is { } selected &&
             (basis.Text != selected.CalculationNote || price.Value != 0 || amount.Value != 0 || method.SelectedIndex > 0)));
         var search = new Button { Text = "Tìm kiếm", AutoSize = true }; var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 45 }; top.Controls.AddRange(new Control[] { keyword, search });
         method.Items.AddRange(new object[] { "Đền tiền (theo hệ số giá bìa)", "Đền sách thay thế (thu phí kỹ thuật)" }); method.SelectedIndex = 0;
@@ -41,7 +66,11 @@ public sealed partial class ViolationCalcForm : StyledForm
         grid.CurrentCellChanged += (_, _) => ApplySelectedCandidate();
         search.Click += async (_, _) => await LoadRows(resetStep: true);
         keyword.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await LoadRows(resetStep: true); } };
-        Shown += async (_, _) => await LoadRows(resetStep: true);
+        historySearch.Click += async (_, _) => await LoadHistoryRows(keepPage: false);
+        historyStatusFilter.SelectedIndexChanged += (_, _) => RenderHistoryGrid(resetPage: true);
+        historyKeyword.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await LoadHistoryRows(keepPage: false); } };
+        Shown += async (_, _) => await LoadInitialAsync();
+        VisibleChanged += async (_, _) => { if (Visible && !string.IsNullOrWhiteSpace(_stagedKeyword)) await LoadInitialAsync(); };
         save.Click += async (_, _) =>
         {
             if (SelectedCandidate is not { } item)
@@ -66,6 +95,7 @@ public sealed partial class ViolationCalcForm : StyledForm
                 UiDialog.Show(this, $"Đã lập biên bản vi phạm #{result.ViolationId} ({result.Amount:N0}đ) thành công.\nQuyền mượn giữ nguyên; khoản nợ chưa trả vẫn chặn mượn tiếp.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 if (result.ViolationType == "THONG_BAO_DON_VI") await service.PreviewAsync(this, "NOTICE", result.ViolationId);
                 await LoadRows(keepPage: true, resetStep: true);
+                await LoadHistoryRows(keepPage: true);
             }
             catch (Exception ex) { UiDialog.Show(this, ex.Message, "Xác nhận lập vi phạm", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             finally { if (!IsDisposed) save.Enabled = SelectedCandidate is not null; }
@@ -91,6 +121,71 @@ public sealed partial class ViolationCalcForm : StyledForm
         }
         save.Enabled = SelectedCandidate is not null;
         SelectionStateChanged?.Invoke();
+    }
+
+    private async Task LoadInitialAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(_stagedKeyword))
+        {
+            keyword.Text = _stagedKeyword;
+            historyKeyword.Text = _stagedKeyword;
+            _stagedKeyword = null;
+        }
+        await LoadRows(resetStep: true);
+        await LoadHistoryRows(keepPage: false);
+    }
+
+    private string SelectedHistoryStatusCode => historyStatusFilter.SelectedIndex switch
+    {
+        1 => "CHUA_XU_LY",
+        2 => "DA_XU_LY",
+        3 => "DA_HUY",
+        _ => ""
+    };
+
+    private async Task LoadHistoryRows(bool keepPage)
+    {
+        try
+        {
+            historySearch.Enabled = false;
+            historyItems = await historyService.SearchViolationsAsync(historyKeyword.Text, includeVoided: true);
+            RenderHistoryGrid(resetPage: !keepPage);
+        }
+        catch (Exception ex) { if (!IsDisposed) UiDialog.Show(this, ex.Message, "Danh sách vi phạm đã lập", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        finally { if (!IsDisposed) historySearch.Enabled = true; }
+    }
+
+    private void RenderHistoryGrid(bool resetPage)
+    {
+        var code = SelectedHistoryStatusCode;
+        var filtered = string.IsNullOrEmpty(code)
+            ? historyItems
+            : historyItems.Where(x => string.Equals(x.Status, code, StringComparison.Ordinal)).ToList();
+        historyPager.SetManual(filtered.Count, (offset, count) =>
+        {
+            historyGrid.Rows.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                var x = filtered[offset + i];
+                var bookText = string.IsNullOrWhiteSpace(x.RegistrationNumber)
+                    ? x.TitleName
+                    : $"[{x.RegistrationNumber}] {x.TitleName}";
+                int idx = historyGrid.Rows.Add(
+                    $"#{x.ViolationId}",
+                    $"{x.ReaderName} ({x.ReaderCode})",
+                    bookText,
+                    ThuVienDAU.Circulation.ViolationDisplay.TypeLabel(x.ViolationType),
+                    $"{x.Amount:N0} đ",
+                    ThuVienDAU.Circulation.ViolationDisplay.StatusLabel(x.Status, x.ReceiptId, x.Amount),
+                    x.CreatedAt.ToString("dd/MM/yyyy HH:mm"),
+                    x.Description);
+                var row = historyGrid.Rows[idx];
+                row.Tag = x;
+                if (x.Status == "DA_HUY") row.DefaultCellStyle.ForeColor = Color.Gray;
+                else if (x.Status == "DA_XU_LY") row.DefaultCellStyle.ForeColor = Color.DarkGreen;
+                else row.DefaultCellStyle.ForeColor = Color.Firebrick;
+            }
+        }, resetPage: resetPage);
     }
 
     private async Task LoadRows(bool keepPage = false, bool resetStep = false)

@@ -10,7 +10,9 @@ public sealed partial class ProjectForm : WorkForm
     private readonly ListBox files=new(){Dock=DockStyle.Fill,DisplayMember=nameof(AttachmentItem.TenTep)};
     private readonly TextBox major=new(){PlaceholderText="Chọn ngành đào tạo"};
     private readonly TextBox course=new(){MaxLength=30,PlaceholderText="Chọn khóa học"};
-    private readonly Label titleSummary=Ui.Label("Chưa chọn đầu tài liệu",13,false,24);
+    private readonly TextBox newTitleName=new(){MaxLength=500,PlaceholderText="Nhập tên đồ án / luận văn mới"};
+    private readonly ComboBox newTitleType=new(){DropDownStyle=ComboBoxStyle.DropDownList};
+    private readonly Label titleSummary=Ui.Label("Nhập tên đề tài mới hoặc bấm Chọn đầu tài liệu có sẵn",13,false,24);
     private readonly ContextMenuStrip majorMenu=new(){ShowImageMargin=false};
     private readonly ContextMenuStrip courseMenu=new(){ShowImageMargin=false};
     private MajorItem[]? cachedMajors;
@@ -25,6 +27,8 @@ public sealed partial class ProjectForm : WorkForm
     {
         projectPager=UiGridPager.Attach(projectList,300);
         ConfigureProjectListGrid();
+        newTitleType.Items.AddRange([new CatalogChoice("DO_AN","Đồ án"),new CatalogChoice("LUAN_VAN","Luận văn")]);
+        newTitleType.SelectedIndex=0;
         var split=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1};split.RowStyles.Add(new RowStyle(SizeType.Percent,55));split.RowStyles.Add(new RowStyle(SizeType.Percent,45));members.Dock=DockStyle.Fill;split.Controls.Add(members,0,0);split.Controls.Add(files,0,1);Content.Controls.Add(split);
         Button("Tìm kiếm",()=>LoadProjectListAsync());
         Button("Xem / sửa đề tài",OpenSelectedProjectAsync);
@@ -44,8 +48,7 @@ public sealed partial class ProjectForm : WorkForm
         Button("Thêm sinh viên",()=>AddMember("THUC_HIEN"));Button("Thêm hướng dẫn",()=>AddMember("HUONG_DAN"));Button("Bỏ thành viên",()=>{if(members.CurrentRow?.DataBoundItem is ProjectMember m)people.Remove(m);return Task.CompletedTask;});
         Button("Lưu hồ sơ",async()=>
         {
-            Require();
-            var saved=await Api.CallAsync<ProjectItem>("TV2_PROJECT_SAVE",item! with{MaNganh=majorCode,KhoaHoc=course.Text,ThanhVien=people.ToArray()},Session);
+            var saved=await SaveProjectCoreAsync();
             await LoadProjectListAsync(keepPage:true);
             UiDialog.Show(this,$"Đã lưu hồ sơ đề tài #{saved.IdDauTaiLieu} thành công.","Đồ án và luận văn",MessageBoxButtons.OK,MessageBoxIcon.Information);
             ResetProject(saved.IdDauTaiLieu);
@@ -107,7 +110,7 @@ public sealed partial class ProjectForm : WorkForm
     {
         if(step==1)
         {
-            if(item is null)return "Chọn đầu tài liệu trước khi tiếp tục.";
+            if(item is null && string.IsNullOrWhiteSpace(newTitleName.Text))return "Nhập tên đồ án / luận văn mới hoặc bấm 'Chọn đầu tài liệu có sẵn' trước khi tiếp tục.";
             if(string.IsNullOrWhiteSpace(majorCode))return "Chọn ngành đào tạo trước khi tiếp tục.";
             if(string.IsNullOrWhiteSpace(course.Text))return "Chọn khóa học trước khi tiếp tục.";
         }
@@ -117,7 +120,11 @@ public sealed partial class ProjectForm : WorkForm
         }
         return null;
     }
-    private bool IsDirty()=>item is not null&&(majorCode!=item.MaNganh||course.Text!=(item.KhoaHoc??"")||!people.SequenceEqual(item.ThanhVien));
+    private string SelectedTitleTypeCode => (newTitleType.SelectedItem as CatalogChoice)?.Code ?? "DO_AN";
+    private bool IsDirty()
+        => item is null
+            ? !string.IsNullOrWhiteSpace(newTitleName.Text)||!string.IsNullOrWhiteSpace(majorCode)||!string.IsNullOrWhiteSpace(course.Text)||people.Count>0
+            : (majorCode!=item.MaNganh||course.Text!=(item.KhoaHoc??"")||!people.SequenceEqual(item.ThanhVien));
     internal bool HasUnsavedChanges() => IsDirty();
     internal void ClearEntryFromUi()
     {
@@ -201,8 +208,10 @@ public sealed partial class ProjectForm : WorkForm
     private void ClearEditorFields()
     {
         item=null;majorCode=null;selectedTitleName=null;
+        newTitleName.Text="";newTitleName.ReadOnly=false;
+        newTitleType.SelectedIndex=0;newTitleType.Enabled=true;
         major.Text="";course.Text="";
-        titleSummary.Text="Chưa chọn đầu tài liệu";
+        titleSummary.Text="Nhập tên đề tài mới hoặc bấm Chọn đầu tài liệu có sẵn";
         people=new BindingList<ProjectMember>();members.DataSource=people;
         files.DataSource=null;
     }
@@ -242,9 +251,27 @@ public sealed partial class ProjectForm : WorkForm
         var majorName=cachedMajors?.FirstOrDefault(m=>m.MaNganh==majorCode)?.TenNganh;
         major.Text=string.IsNullOrWhiteSpace(majorCode)?"":(majorName??majorCode);
         course.Text=item.KhoaHoc??"";
+        if(!string.IsNullOrWhiteSpace(item.NhanDe))selectedTitleName=item.NhanDe;
+        if(!string.IsNullOrWhiteSpace(selectedTitleName))newTitleName.Text=selectedTitleName;
+        if(!string.IsNullOrWhiteSpace(item.LoaiTaiLieu))
+        {
+            var match=newTitleType.Items.OfType<CatalogChoice>().FirstOrDefault(c=>c.Code==item.LoaiTaiLieu);
+            if(match is not null)newTitleType.SelectedItem=match;
+        }
+        newTitleName.ReadOnly=true;newTitleType.Enabled=false;
         titleSummary.Text=string.IsNullOrWhiteSpace(selectedTitleName)?$"Đề tài #{item.IdDauTaiLieu}":$"Đề tài #{item.IdDauTaiLieu} · {selectedTitleName}";
         people=new(item.ThanhVien.ToList());members.DataSource=people;files.DataSource=item.DanhSachTep;
-        Status.Text=$"Đề tài #{item.IdDauTaiLieu}, phiên {item.PhienBan}, {item.DanhSachTep.Length} tệp. Lưu hồ sơ trước khi thêm PDF.";
+        Status.Text=$"Đề tài #{item.IdDauTaiLieu}, phiên {item.PhienBan}, {item.DanhSachTep.Length} tệp.";
+    }
+    private async Task<ProjectItem> SaveProjectCoreAsync()
+    {
+        var payload=item is null
+            ? new ProjectItem(0,majorCode,course.Text,people.ToArray(),Array.Empty<AttachmentItem>(),0,newTitleName.Text.Trim(),SelectedTitleTypeCode)
+            : item with{MaNganh=majorCode,KhoaHoc=course.Text,ThanhVien=people.ToArray()};
+        var saved=await Api.CallAsync<ProjectItem>("TV2_PROJECT_SAVE",payload,Session);
+        item=saved;
+        if(!string.IsNullOrWhiteSpace(saved.NhanDe))selectedTitleName=saved.NhanDe;
+        return saved;
     }
     private async Task Reload()=>await LoadProjectAsync(item!.IdDauTaiLieu);
     private async Task ReloadWithConfirmAsync()
@@ -255,7 +282,7 @@ public sealed partial class ProjectForm : WorkForm
     }
     private Task AddMember(string role)
     {
-        Require();using var p=new CatalogPicker<ReaderReference>(Session,"TV2_READER_LIST","Chọn hồ sơ trường",("MaDinhDanhTruong","Mã trường"),("HoTen","Họ tên"),("LoaiDocGia","Đối tượng"));
+        using var p=new CatalogPicker<ReaderReference>(Session,"TV2_READER_LIST","Chọn hồ sơ trường",("MaDinhDanhTruong","Mã trường"),("HoTen","Họ tên"),("LoaiDocGia","Đối tượng"));
         if(p.ShowDialog(this)==DialogResult.OK)
         {
             var reader=p.Selection!;var m=new ProjectMember(reader.IdDocGia,role,reader.HoTen,reader.MaDinhDanhTruong);
@@ -270,8 +297,9 @@ public sealed partial class ProjectForm : WorkForm
     }
     private async Task Upload()
     {
-        Require();using var open=new OpenFileDialog{Filter="PDF|*.pdf"};if(open.ShowDialog(this)!=DialogResult.OK)return;
+        using var open=new OpenFileDialog{Filter="PDF|*.pdf"};if(open.ShowDialog(this)!=DialogResult.OK)return;
         var size=new FileInfo(open.FileName).Length;if(size is <5 or >20*1024*1024)throw new InvalidOperationException("PDF từ 5 byte đến 20 MiB.");
+        if(item is null){await SaveProjectCoreAsync();Display();}
         var ticket=await Api.CallAsync<FileTicket>("TV2_FILE_BEGIN",new FileBegin(item!.IdDauTaiLieu,item.PhienBan,Path.GetFileName(open.FileName),(int)size),Session);
         await using var input=File.OpenRead(open.FileName);var buffer=new byte[192*1024];int count;
         while((count=await input.ReadAsync(buffer))>0){ticket=await Api.CallAsync<FileTicket>("TV2_FILE_CHUNK",new FileChunk(ticket.MaTep,ticket.ViTri,Convert.ToBase64String(buffer,0,count)),Session);Status.Text=$"Đang gửi {ticket.ViTri}/{size} byte";}

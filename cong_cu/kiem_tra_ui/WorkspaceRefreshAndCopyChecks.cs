@@ -340,10 +340,13 @@ internal static class WorkspaceRefreshAndCopyChecks
             }
             Check(true, $"all {testedRoutes.Count} role-accessible routes support shared refresh button / F5 with read-only TCP commands");
 
-            // 3. Verify role guard: hidden route cannot be opened or refreshed
+            // 3. Verify role guard: manager can open void-violation, hidden service route cannot be opened
             main.ShowLogin(baseSession with { Role = "QUAN_LY_THU_VIEN" });
             main.Navigate("void-violation");
-            Check(main.Shell.CurrentRoute == "home", "manager still cannot open hidden void-violation route");
+            Pump(() => refreshBtn.Enabled, fixture);
+            Check(main.Shell.CurrentRoute == "void-violation", "manager can open void-violation route directly");
+            main.Navigate("borrow");
+            Check(main.Shell.CurrentRoute == "void-violation", "manager still cannot open hidden borrow route");
 
             // 4. Verify filter preservation + import preview-only + no duplicate request on rapid clicks + busy guard
             main.ShowLogin(baseSession with { Role = "QUAN_LY_THU_VIEN" });
@@ -681,20 +684,32 @@ internal static class WorkspaceRefreshAndCopyChecks
 
             main.Navigate("collection");
             var fineForm = (FineReceiptForm)main.Shell.ActivePage!;
-            Pump(() => Field<DataGridView>(fineForm, "_grid").Rows.Count == 1, fixture);
-            Field<DataGridView>(fineForm, "_grid").Rows[0].Cells["Selected"].Value = true;
+            var fineGrid = Field<DataGridView>(fineForm, "_grid");
+            Pump(() => fineGrid.Rows.Count == 2, fixture);
+            Check(fineGrid.Rows[1].Cells["Status"].Value?.ToString() == "Đã xử lý (PT #55)" && fineGrid.Rows[1].Cells["Selected"].ReadOnly,
+                "FineReceiptForm retains processed DA_XU_LY violations with clear status and blocks selecting them");
+            fineGrid.Rows[0].Cells["Selected"].Value = true;
             dialogChoices.Enqueue(DialogResult.No);
             int fineBefore = requests.Count(r => r.Command == "TV3_UNPAID");
             refreshBtn.PerformClick();
             Application.DoEvents();
-            Check(Convert.ToBoolean(Field<DataGridView>(fineForm, "_grid").Rows[0].Cells["Selected"].Value)
+            Check(Convert.ToBoolean(fineGrid.Rows[0].Cells["Selected"].Value)
                 && requests.Count(r => r.Command == "TV3_UNPAID") == fineBefore,
                 "FineReceipt dirty refresh No keeps selected checkboxes");
             dialogChoices.Enqueue(DialogResult.Yes);
             refreshBtn.PerformClick();
             Pump(() => requests.Count(r => r.Command == "TV3_UNPAID") == fineBefore + 1 && refreshBtn.Enabled, fixture);
-            Check(!Convert.ToBoolean(Field<DataGridView>(fineForm, "_grid").Rows[0].Cells["Selected"].Value),
-                "FineReceipt dirty refresh Yes reloads unpaid items");
+            Check(!Convert.ToBoolean(fineGrid.Rows[0].Cells["Selected"].Value),
+                "FineReceipt dirty refresh Yes reloads items");
+
+            main.ShowLogin(baseSession with { Role = "QUAN_LY_THU_VIEN" });
+            main.Navigate("void-violation");
+            var mgrVoidForm = (ThuVienDAU.Circulation.VP03.VoidViolationForm)main.Shell.ActivePage!;
+            var mgrVoidGrid = Field<DataGridView>(mgrVoidForm, "_grid");
+            Pump(() => mgrVoidGrid.Rows.Count == 2 && refreshBtn.Enabled, fixture);
+            Check(mgrVoidGrid.Rows[0].Cells["Status"].Value?.ToString() == "Chưa xử lý"
+                && mgrVoidGrid.Rows[1].Cells["Status"].Value?.ToString() == "Đã xử lý (PT #55)",
+                "QUAN_LY_THU_VIEN sees and searches both unpaid and processed violations with clear statuses");
 
             // 6. ReaderDirectoryForm copy tests (real clipboard, backed up & restored in finally)
             main.ShowLogin(baseSession with { Role = "QUAN_LY_THU_VIEN" });
@@ -1288,8 +1303,8 @@ internal static class WorkspaceRefreshAndCopyChecks
             var libFeedback = (FeedbackForm)main.Shell.ActivePage!;
             Pump(() => refreshBtn.Enabled, fixture);
             var libCards = UiTheme.Descendants(libFeedback).OfType<UiCard>().Select(c => c.Controls.OfType<Label>().First().Text).ToArray();
-            Check(libCards.Contains("Gửi phản hồi") && libCards.Contains("Danh sách phản hồi") && libCards.Contains("Xử lý phản hồi"),
-                "FeedbackForm keeps send, list, and process cards for THU_THU");
+            Check(libCards.Contains("Gửi phản hồi") && libCards.Contains("Danh sách phản hồi") && !libCards.Contains("Xử lý phản hồi"),
+                "FeedbackForm keeps send and list cards without process card for THU_THU (read/review only)");
 
             main.ShowLogin(baseSession with { Role = "DOC_GIA", ReaderId = 1 });
             main.Navigate("feedback");
@@ -1437,9 +1452,12 @@ internal static class WorkspaceRefreshAndCopyChecks
                 allowViolationCreateCommand = true;
                 main.Navigate("violations");
                 var thuthuViolForm = (ThuVienDAU.Circulation.VP01.ViolationCalcForm)main.Shell.ActivePage!;
-                var thuthuViolGrid = UiTheme.Descendants(thuthuViolForm).OfType<DataGridView>().Single();
+                var thuthuViolGrid = Field<DataGridView>(thuthuViolForm, "grid");
+                var thuthuViolHistGrid = Field<DataGridView>(thuthuViolForm, "historyGrid");
                 var thuthuViolNext = UiTheme.Descendants(thuthuViolForm).OfType<Button>().Single(b => b.Name == "violationNextButton");
-                Pump(() => thuthuViolGrid.Rows.Count == 1 && refreshBtn.Enabled, fixture);
+                Pump(() => thuthuViolGrid.Rows.Count == 1 && thuthuViolHistGrid.Rows.Count == 2 && refreshBtn.Enabled, fixture);
+                Check(thuthuViolHistGrid.Rows[1].Cells["Status"].Value?.ToString() == "Đã xử lý (PT #55)",
+                    "ViolationCalcForm Tab 2 retains processed DA_XU_LY violations with clear status");
                 thuthuViolGrid.CurrentCell = thuthuViolGrid.Rows[0].Cells[0];
                 Application.DoEvents();
                 thuthuViolNext.PerformClick();
@@ -1535,7 +1553,24 @@ internal static class WorkspaceRefreshAndCopyChecks
                 var roomGrid = Field<DataGridView>(roomForm, "_grid");
                 Check(!scanInputsVisible && roomGrid.Visible,
                     "ReadingRoomForm hides library-entry card scan controls and shows reading room list");
+
+                main.Navigate("return");
+                var retPage = (ThuVienDAU.Circulation.LT02.ReturnForm)main.Shell.ActivePage!;
+                Pump(() => refreshBtn.Enabled, fixture);
+                var retGoViolBtn = UiTheme.Descendants(retPage).OfType<Button>().Single(b => b.Visible && b.Text == "Chuyển sang trang vi phạm");
+                retGoViolBtn.PerformClick();
+                Pump(() => main.Shell.CurrentRoute == "violations" && refreshBtn.Enabled, fixture);
+                Check(main.Shell.CurrentRoute == "violations" && main.Shell.ActivePage is ThuVienDAU.Circulation.VP01.ViolationCalcForm,
+                    "ReturnForm navigates to ViolationCalcForm via Chuyển sang trang vi phạm button");
             }
+
+            main.ShowLogin(baseSession with { Role = "QUAN_TRI" });
+            main.Navigate("provision");
+            var provForm = (AccountProvisionForm)main.Shell.ActivePage!;
+            Pump(() => refreshBtn.Enabled, fixture);
+            var provRoleBox = Field<ComboBox>(provForm, "roleBox");
+            Check(!provRoleBox.Items.Cast<object>().Any(x => string.Equals(x.ToString(), "DOC_GIA", StringComparison.Ordinal)),
+                "AccountProvisionForm revokes DOC_GIA role option from QUAN_TRI");
 
             main.ShowLogin(baseSession with { Role = "DOC_GIA", ReaderId = 1 });
             bool passwordChangedVerified = false;
@@ -1706,10 +1741,15 @@ internal static class WorkspaceRefreshAndCopyChecks
                 new() { DetailId = 1, LoanId = 1, ReaderId = 1, ReaderCode = "00235122", ReaderName = "Nguyễn Văn Ánh", ReaderType = "SINH_VIEN", Barcode = "BC-1", TitleName = "Mạng máy tính", DueDate = DateTime.Today.AddDays(-3), DetailStatus = "DANG_MUON", RawOverdueDays = 3, ChargeableDays = 3, IsCalendarFinalized = true, ViolationType = "QUA_HAN", SuggestedAmount = 6000m, CalculationNote = "Quá hạn 3 ngày" }
             },
             "TV3_VIOLATION_CREATE" => new ViolationRecordResult { ViolationId = 88, ReaderCode = "00235122", ReaderName = "Nguyễn Văn Ánh", ViolationType = "QUA_HAN", Amount = 6000m, Status = "CHUA_XU_LY", Description = "Quá hạn 3 ngày" },
-            "TV3_VIOLATION_LIST" => new List<ViolationLookupItem>(),
+            "TV3_VIOLATION_LIST" => new List<ViolationLookupItem>
+            {
+                new() { ViolationId = 9, ReaderId = 1, ReaderCode = "00235122", ReaderName = "Nguyễn Văn Ánh", ViolationType = "QUA_HAN", Amount = 6000m, Status = "CHUA_XU_LY", CreatedAt = DateTime.Now, RegistrationNumber = "DKCB-000001", TitleName = "Mạng máy tính", Description = "Quá hạn" },
+                new() { ViolationId = 10, ReaderId = 1, ReaderCode = "00235122", ReaderName = "Nguyễn Văn Ánh", ViolationType = "HONG_TRANG", Amount = 15000m, Status = "DA_XU_LY", ReceiptId = 55, CreatedAt = DateTime.Now, RegistrationNumber = "DKCB-000002", TitleName = "Cấu trúc dữ liệu", Description = "Đã thu" }
+            },
             "TV3_UNPAID" => new List<UnpaidViolationItem>
             {
-                new() { ViolationId = 9, ReaderId = 1, ReaderCode = "00235122", ReaderName = "Nguyễn Văn Ánh", ViolationType = "QUA_HAN", OverdueDays = 3, Amount = 6000m, Description = "Quá hạn", CreatedAt = DateTime.Now, Barcode = "BC-1", TitleName = "Mạng máy tính" }
+                new() { ViolationId = 9, ReaderId = 1, ReaderCode = "00235122", ReaderName = "Nguyễn Văn Ánh", ViolationType = "QUA_HAN", OverdueDays = 3, Amount = 6000m, Description = "Quá hạn", CreatedAt = DateTime.Now, Barcode = "BC-1", RegistrationNumber = "DKCB-000001", TitleName = "Mạng máy tính", Status = "CHUA_XU_LY" },
+                new() { ViolationId = 10, ReaderId = 1, ReaderCode = "00235122", ReaderName = "Nguyễn Văn Ánh", ViolationType = "HONG_TRANG", OverdueDays = 0, Amount = 15000m, Description = "Đã thu tiền", CreatedAt = DateTime.Now, Barcode = "BC-2", RegistrationNumber = "DKCB-000002", TitleName = "Cấu trúc dữ liệu", Status = "DA_XU_LY", ReceiptId = 55 }
             },
             "TV3_VISITS" => new List<ReadingRoomVisitItem>(),
             "TV3_FEEDBACK_LIST" => new List<FeedbackItem>(),
