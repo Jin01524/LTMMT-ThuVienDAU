@@ -55,6 +55,10 @@ PASS upload invalid signature fixture
 PASS non-PDF signature cannot attach
 PASS stock shelf fixture
 PASS stock wrong shelf fixture
+PASS create Stocktake title fixture
+PASS stock title MARC draft
+PASS save stock title MARC draft
+PASS check stock title MARC before SAN_SANG copy
 PASS copy fixture KK-0
 PASS copy fixture KK-1
 PASS copy fixture KK-2

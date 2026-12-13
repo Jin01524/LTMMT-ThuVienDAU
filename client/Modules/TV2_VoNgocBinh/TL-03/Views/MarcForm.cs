@@ -4,6 +4,8 @@ public sealed partial class MarcForm : WorkForm
 {
     private readonly DataGridView grid=Grid(true);
     private readonly TextBox leader=new(){Width=240,MaxLength=24,Text="00000nam a2200000   4500"};
+    private static TitleItem? _stagedTitle;
+    public static void StageTitle(TitleItem title) => _stagedTitle = title;
     private MarcItem? item;private TitleItem? title;
     private BindingList<MarcLine> rows=new();
     public MarcForm(string session):base(session,"TL-03 · Biên mục MARC21")
@@ -27,6 +29,15 @@ public sealed partial class MarcForm : WorkForm
         });
         var hint=new Label{Dock=DockStyle.Bottom,Height=54,Text="Mỗi nhóm = một lần xuất hiện trường. Trường con cùng nhóm ở các dòng liên tiếp; giữ nguyên thứ tự.\n082: chỉ thị 1 = 1 (rút gọn), $a khớp DDC đã xác nhận, $2 = 23. Delete để bỏ dòng; trường điều khiển không có trường con."};Content.Controls.Add(hint);
         ConfigureRefresh(async()=>{if(title is not null)await Run(LoadRecord);},()=>title is not null&&(grid.IsCurrentCellDirty||Dirty()));
+        Shown+=async(_,__)=>await LoadStagedTitleAsync();
+        VisibleChanged+=async(_,__)=>{if(Visible&&_stagedTitle is not null)await LoadStagedTitleAsync();};
+    }
+    private async Task LoadStagedTitleAsync()
+    {
+        if(_stagedTitle is not { } staged||IsDisposed)return;
+        _stagedTitle=null;
+        title=staged;
+        await Run(LoadRecord);
     }
     private bool Dirty()=>item is null||leader.Text!=item.DauBieuMARC||!System.Text.Json.JsonElement.DeepEquals(MarcEditorCodec.Encode(rows),item.Truong);
     private void BindRows(List<MarcLine> source)

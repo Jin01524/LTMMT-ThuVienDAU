@@ -71,8 +71,33 @@ namespace ThuVienDAU.Circulation.VP02
 {
  public sealed class FineReceiptService(SessionInfo session) : CirculationClient(session)
  {
-  public Task<List<UnpaidViolationItem>> GetUnpaidViolationsAsync(string keyword = "") => Call<List<UnpaidViolationItem>>("TV3_UNPAID",new CirculationQuery(keyword));
+  public Task<List<UnpaidViolationItem>> GetUnpaidViolationsAsync(string keyword = "",bool includeProcessed = true) => Call<List<UnpaidViolationItem>>("TV3_UNPAID",new CirculationQuery(keyword,includeProcessed));
   public Task<FineReceiptResult> CollectFinesAsync(CollectFineRequest req) => Call<FineReceiptResult>("TV3_COLLECT",req);
+ }
+}
+
+namespace ThuVienDAU.Circulation
+{
+ internal static class ViolationDisplay
+ {
+  internal static string TypeLabel(string? type) => type switch
+  {
+   "QUA_HAN" => "Quá hạn",
+   "MAT_SACH" => "Mất sách",
+   "PHI_XU_LY" => "Đền sách (phí kỹ thuật)",
+   "HONG_TRANG" => "Hỏng trang",
+   "THIET_HAI_KHAC" => "Thiệt hại khác",
+   "THONG_BAO_DON_VI" => "Thông báo đơn vị",
+   _ => type ?? ""
+  };
+
+  internal static string StatusLabel(string? status, int? receiptId, decimal amount) => status switch
+  {
+   "CHUA_XU_LY" => "Chưa xử lý",
+   "DA_XU_LY" => receiptId.HasValue ? $"Đã xử lý (PT #{receiptId.Value})" : amount <= 0 ? "Đã xử lý (Miễn phạt)" : "Đã xử lý",
+   "DA_HUY" => "Đã hủy hiệu lực",
+   _ => status ?? ""
+  };
  }
 }
 

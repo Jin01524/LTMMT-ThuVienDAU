@@ -128,4 +128,17 @@ public sealed class TitleForm(string session,bool readOnly=false) : CatalogListF
         var fallback=$"DDC23 · {item.MaDDC} · {item.TenMuc}";
         return fallback.Length<=150?fallback:fallback[..150];
     }
+
+    protected override async Task<bool> OnSavedAsync(TitleItem saved, bool isNew)
+    {
+        var actionText=isNew?"Đã thêm mới":"Đã cập nhật";
+        if(UiDialog.Show(this,$"{actionText} đầu tài liệu #{saved.IdDauTaiLieu}: \"{saved.NhanDe}\" thành công.\n\nBạn có muốn chuyển ngay sang cửa sổ Biên mục thư mục (MARC21) để kiểm tra biểu ghi không?","Thành công · Kiểm tra biểu ghi",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes)
+        {
+            MarcForm.StageTitle(saved);
+            if(TopLevelControl is ThuVienDAU.Forms.MainForm)ThuVienDAU.Presentation.NativeLayouts.Navigate(this,"marc");
+            else{using var marc=new MarcForm(Session);marc.ShowDialog(this);}
+        }
+        await Task.CompletedTask;
+        return true;
+    }
 }

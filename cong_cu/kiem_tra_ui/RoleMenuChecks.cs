@@ -29,14 +29,18 @@ internal static partial class Program
         Dictionary<string, UiNavButton> Links() => UiTheme.Descendants(main.Shell).OfType<UiNavButton>()
             .Where(button => button.Tag is string).ToDictionary(button => (string)button.Tag!);
         var links = Links();
-        foreach (var route in WorkspaceRoutes.AllRoutes.Where(route => route.Group == "Phục vụ bạn đọc"))
+        foreach (var route in WorkspaceRoutes.AllRoutes.Where(route => route.Group == "Phục vụ bạn đọc" && route.Id != "void-violation"))
         {
             Check(!links.ContainsKey(route.Id), "manager menu hides " + route.Id);
             var before = main.Shell.CurrentRoute;
             main.Navigate(route.Id);
             Check(main.Shell.CurrentRoute == before, "manager cannot navigate to hidden page " + route.Id);
         }
-        Check(!UiTheme.Descendants(main.Shell).OfType<Button>().Any(button => button.AccessibleName == "Phục vụ bạn đọc"), "manager service group header is absent");
+        Check(links.ContainsKey("void-violation"), "manager menu exposes void-violation");
+        main.Navigate("void-violation"); Application.DoEvents();
+        Check(main.Shell.ActivePage is ThuVienDAU.Circulation.VP03.VoidViolationForm && main.Shell.CurrentRoute == "void-violation",
+            "manager can access VoidViolationForm cleanly");
+        main.Navigate("home"); Application.DoEvents();
         Check(!UiTheme.Descendants(main.Shell).OfType<Button>().Any(button => button.AccessibleName == "Tài liệu"), "manager catalog entry group header is absent");
         foreach (var routeId in new[] { "titles", "marc", "ddc", "copies", "projects", "locations", "labels", "inventory" })
         {

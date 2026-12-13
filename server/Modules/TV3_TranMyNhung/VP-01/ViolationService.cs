@@ -93,15 +93,18 @@ public sealed partial class CirculationService
         await s.Audit(actor, staffNotice ? "LAP_THONG_BAO_DON_VI" : "LAP_VI_PHAM", "ViPham", id.ToString(), null, new { q.DetailId, Type = type, Amount = amount, Basis = basis, candidate.ChargeableDays }, ct);
         return new() { ViolationId = id, ReaderCode = candidate.ReaderCode, ReaderName = candidate.ReaderName, ViolationType = staffNotice ? "THONG_BAO_DON_VI" : type, Amount = amount, Status = status, Description = basis };
     }
-    private static async Task<List<UnpaidViolationItem>> Unpaid(CatalogStore s, string keyword, CancellationToken ct)
+    private static async Task<List<UnpaidViolationItem>> Unpaid(CatalogStore s, CirculationQuery q, CancellationToken ct)
         => Map<UnpaidViolationItem>(await s.Rows("""
             SELECT v.IdViPham ViolationId,v.IdDocGia ReaderId,d.MaDinhDanhTruong ReaderCode,d.HoTen ReaderName,v.LoaiViPham ViolationType,
-            v.SoTien Amount,v.CanCu Description,v.ThoiDiemLap CreatedAt,COALESCE(b.MaVach,'') Barcode,COALESCE(b.SoDangKyCaBiet,'') RegistrationNumber,COALESCE(t.NhanDe,'') TitleName,
+            v.SoTien Amount,v.CanCu Description,v.ThoiDiemLap CreatedAt,v.TrangThai Status,v.IdPhieuThu ReceiptId,
+            COALESCE(b.MaVach,'') Barcode,COALESCE(b.SoDangKyCaBiet,'') RegistrationNumber,COALESCE(t.NhanDe,'') TitleName,
             COALESCE(CAST((SELECT JSON_UNQUOTE(n.ChiTiet->'$.after.chargeableDays') FROM NhatKy n WHERE n.BangDuLieu='ViPham' AND n.KhoaBanGhi=CAST(v.IdViPham AS CHAR) AND n.HanhDong='LAP_VI_PHAM' ORDER BY n.IdNhatKy DESC LIMIT 1) AS UNSIGNED),0) OverdueDays
             FROM ViPham v JOIN DocGia d USING(IdDocGia) LEFT JOIN ChiTietPhieuMuon c USING(IdChiTietMuon)
             LEFT JOIN BanTaiLieu b ON b.IdBanTaiLieu=c.IdBanTaiLieu LEFT JOIN DauTaiLieu t ON t.IdDauTaiLieu=c.IdDauTaiLieu
-            WHERE v.TrangThai='CHUA_XU_LY' AND v.SoTien>0 AND (d.MaDinhDanhTruong LIKE @term ESCAPE '!' OR d.HoTen LIKE @term ESCAPE '!') ORDER BY v.IdViPham ASC LIMIT 1000
-            """, ct, ("term", Term(keyword))));
+            WHERE ((@all=0 AND v.TrangThai='CHUA_XU_LY' AND v.SoTien>0) OR (@all=1 AND (v.SoTien>0 OR v.TrangThai<>'CHUA_XU_LY')))
+            AND (d.MaDinhDanhTruong LIKE @term ESCAPE '!' OR d.HoTen LIKE @term ESCAPE '!' OR COALESCE(b.SoDangKyCaBiet,'') LIKE @term ESCAPE '!' OR COALESCE(t.NhanDe,'') LIKE @term ESCAPE '!' OR CAST(v.IdViPham AS CHAR) LIKE @term ESCAPE '!')
+            ORDER BY v.IdViPham ASC LIMIT 1000
+            """, ct, ("all", q.Flag ? 1 : 0), ("term", Term(q.Keyword))));
     private async Task<FineReceiptResult> Collect(CatalogStore s, CollectFineRequest q, int actor, string name, CancellationToken ct)
     {
         if (q.ViolationIds is null || q.ViolationIds.Count is < 1 or > 100 || q.ViolationIds.Distinct().Count() != q.ViolationIds.Count) throw new ArgumentException("Chọn 1–100 khoản khác nhau.");
@@ -131,10 +134,13 @@ public sealed partial class CirculationService
     private static async Task<List<ViolationLookupItem>> Violations(CatalogStore s, CirculationQuery q, CancellationToken ct)
         => Map<ViolationLookupItem>(await s.Rows("""
             SELECT v.IdViPham ViolationId,v.IdDocGia ReaderId,d.MaDinhDanhTruong ReaderCode,d.HoTen ReaderName,v.LoaiViPham ViolationType,v.SoTien Amount,
-            v.TrangThai Status,v.IdPhieuThu ReceiptId,v.ThoiDiemLap CreatedAt,CONCAT(v.CanCu,COALESCE(CONCAT(' | Hủy: ',v.LyDoHuy),'')) Description
-            FROM ViPham v JOIN DocGia d USING(IdDocGia) WHERE (@all=1 OR v.TrangThai<>'DA_HUY')
-            AND (d.MaDinhDanhTruong LIKE @term ESCAPE '!' OR d.HoTen LIKE @term ESCAPE '!' OR CAST(v.IdViPham AS CHAR) LIKE @term ESCAPE '!') ORDER BY v.IdViPham ASC LIMIT 1000
-            """, ct, ("all", q.Flag), ("term", Term(q.Keyword))));
+            v.TrangThai Status,v.IdPhieuThu ReceiptId,v.ThoiDiemLap CreatedAt,CONCAT(v.CanCu,COALESCE(CONCAT(' | Hủy: ',v.LyDoHuy),'')) Description,
+            COALESCE(b.SoDangKyCaBiet,'') RegistrationNumber,COALESCE(t.NhanDe,'') TitleName
+            FROM ViPham v JOIN DocGia d USING(IdDocGia) LEFT JOIN ChiTietPhieuMuon c USING(IdChiTietMuon)
+            LEFT JOIN BanTaiLieu b ON b.IdBanTaiLieu=c.IdBanTaiLieu LEFT JOIN DauTaiLieu t ON t.IdDauTaiLieu=c.IdDauTaiLieu
+            WHERE (@all=1 OR v.TrangThai<>'DA_HUY')
+            AND (d.MaDinhDanhTruong LIKE @term ESCAPE '!' OR d.HoTen LIKE @term ESCAPE '!' OR COALESCE(b.SoDangKyCaBiet,'') LIKE @term ESCAPE '!' OR COALESCE(t.NhanDe,'') LIKE @term ESCAPE '!' OR CAST(v.IdViPham AS CHAR) LIKE @term ESCAPE '!') ORDER BY v.IdViPham ASC LIMIT 1000
+            """, ct, ("all", q.Flag ? 1 : 0), ("term", Term(q.Keyword))));
     private async Task<VoidViolationResult> Void(CatalogStore s, VoidViolationRequest q, int actor, string name, CancellationToken ct)
     {
         Need(q.Reason, 300, "Lý do hủy");

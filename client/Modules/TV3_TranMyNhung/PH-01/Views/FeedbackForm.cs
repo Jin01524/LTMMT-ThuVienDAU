@@ -115,13 +115,15 @@ namespace ThuVienDAU.Circulation.PH01
             _grid.Columns.Add("Content", "Nội dung");
             _grid.Columns.Add("Status", "Trạng thái");
             _grid.Columns.Add("Reply", "Phản hồi của thư viện");
+            _grid.Columns["Status"].Visible = false;
+            _grid.Columns["Reply"].Visible = false;
 
             listLayout.Controls.Add(filterRow, 0, 0);
             listLayout.Controls.Add(_grid, 0, 1);
             grpList.Controls.Add(listLayout);
 
-            // Group 3: Xử lý theo quyền
-            var grpProcess = new GroupBox { Text = "3. Xử lý & Phản hồi (Dành cho Thủ thư / Quản lý thư viện)", Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(10) };
+            // Phần góp ý chỉ để đọc và xem xét, không hiển thị khu vực xử lý/phản hồi tương ứng
+            var grpProcess = new GroupBox { Text = "3. Xử lý & Phản hồi", Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(10), Visible = false };
             var pRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
             pRow.Controls.Add(new Label { Text = "Trạng thái xử lý:", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
             pRow.Controls.Add(_cboProcessStatus);
@@ -134,8 +136,11 @@ namespace ThuVienDAU.Circulation.PH01
             root.Controls.Add(grpList, 0, 1);
             root.Controls.Add(grpProcess, 0, 2);
             Controls.Add(root);
-            if(session.Role == "DOC_GIA") { grpProcess.Visible=false; _btnProcess.Visible=false; _txtReaderCode.Text="Theo tài khoản đăng nhập"; _txtReaderCode.ReadOnly=true; }
-            else if(session.Role == "QUAN_LY_THU_VIEN") { grpSend.Visible=false; grpProcess.Visible=false; _btnSubmit.Visible=false; _btnProcess.Visible=false; }
+            grpProcess.Visible = false;
+            _btnProcess.Visible = false;
+            _cboFilterStatus.Visible = false;
+            if(session.Role == "DOC_GIA") { _txtReaderCode.Text="Theo tài khoản đăng nhập"; _txtReaderCode.ReadOnly=true; }
+            else if(session.Role == "QUAN_LY_THU_VIEN") { grpSend.Visible=false; _btnSubmit.Visible=false; }
 
             _cboType.SelectedIndexChanged += (s, e) =>
             {
@@ -208,6 +213,7 @@ namespace ThuVienDAU.Circulation.PH01
                 string statusF = _cboFilterStatus.SelectedItem?.ToString() ?? "TAT_CA";
 
                 _items = await _service.SearchFeedbacksAsync(_txtSearch.Text, typeF, statusF);
+                if (IsDisposed) return;
                 _pager.SetManual(_items.Count, (offset, count) =>
                 {
                     _grid.Rows.Clear();
@@ -240,11 +246,11 @@ namespace ThuVienDAU.Circulation.PH01
             }
             catch (Exception ex)
             {
-                UiDialog.Show(this, ex.Message, "Lỗi tải phản hồi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!IsDisposed) UiDialog.Show(this, ex.Message, "Lỗi tải phản hồi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {
-                _btnLoad.Enabled = true;
+                if (!IsDisposed) _btnLoad.Enabled = true;
             }
         }
 

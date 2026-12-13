@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using ThuVienDAU.Circulation.VP01;
+using ThuVienDAU.Presentation;
 
 namespace ThuVienDAU.Circulation.LT02
 {
@@ -30,6 +32,8 @@ namespace ThuVienDAU.Circulation.LT02
         private readonly Label _lblSummary = new Label { AutoSize = true, Text = "Quét mã ĐKCB sách đang mượn để tiếp nhận trả (hỗ trợ trả từng cuốn / trả một phần)." };
         private readonly Button _btnSubmit = new Button { Text = "Xác nhận trả sách", Width = 170, Height = 36, Enabled = false };
         private readonly Button _btnReset = new Button { Text = "Làm mới", Width = 100, Height = 36 };
+        private readonly Button _btnGoViolations = new Button { Text = "Chuyển sang xử lý vi phạm", Width = 190, Height = 36 };
+        private string _lastViolationPrefill = "";
 
         private readonly List<(ActiveLoanCopyInfo Info, string Outcome, string Note)> _returnList = new List<(ActiveLoanCopyInfo, string, string)>();
 
@@ -75,6 +79,7 @@ namespace ThuVienDAU.Circulation.LT02
             var bottomBar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(0, 8, 0, 0) };
             bottomBar.Controls.Add(_btnSubmit);
             bottomBar.Controls.Add(_btnReset);
+            bottomBar.Controls.Add(_btnGoViolations);
 
             root.Controls.Add(grpScan, 0, 0);
             root.Controls.Add(_grid, 0, 1);
@@ -94,6 +99,7 @@ namespace ThuVienDAU.Circulation.LT02
             };
             _btnReset.Click += (s, e) => ResetForm();
             _btnSubmit.Click += async (s, e) => await SubmitReturnAsync();
+            _btnGoViolations.Click += (s, e) => NavigateToViolations();
         }
 
         private async Task ScanCopyAsync()
@@ -159,8 +165,24 @@ namespace ThuVienDAU.Circulation.LT02
                     msg += "\n\nCẢNH BÁO CĂN CỨ VI PHẠM (cần chuyển sang mục Xử lý vi phạm):\n" + string.Join("\n", lines);
                 }
 
-                UiDialog.Show(this, msg, "Hoàn tất trả sách", MessageBoxButtons.OK,
-                    (violations.Count > 0 || reserved.Count > 0) ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                _lastViolationPrefill = violations.FirstOrDefault()?.ReaderCode ?? "";
+                if (violations.Count > 0)
+                {
+                    if (UiDialog.Show(this,
+                        msg + "\n\nBạn có muốn chuyển ngay sang trang Vi phạm và bồi thường để lập phiếu không?",
+                        "Hoàn tất trả sách · Cần xử lý vi phạm", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                    {
+                        ResetForm();
+                        ViolationCalcForm.StagePrefill(_lastViolationPrefill);
+                        NativeLayouts.Navigate(this, "violations");
+                        return;
+                    }
+                }
+                else
+                {
+                    UiDialog.Show(this, msg, "Hoàn tất trả sách", MessageBoxButtons.OK,
+                        reserved.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                }
 
                 ResetForm();
             }
@@ -195,6 +217,16 @@ namespace ThuVienDAU.Circulation.LT02
 
             _btnRemove.Enabled = _returnList.Count > 0;
             _btnSubmit.Enabled = _returnList.Count > 0;
+        }
+
+        private void NavigateToViolations()
+        {
+            var prefill = _returnList
+                .Where(x => x.Info.OverdueDays > 0 || x.Outcome != "BINH_THUONG")
+                .Select(x => x.Info.ReaderCode)
+                .FirstOrDefault() ?? _lastViolationPrefill;
+            ViolationCalcForm.StagePrefill(prefill);
+            NativeLayouts.Navigate(this, "violations");
         }
 
         private void ResetForm()

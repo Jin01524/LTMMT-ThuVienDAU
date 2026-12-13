@@ -12,7 +12,7 @@ public sealed record ReaderReference(int IdDocGia, string MaDinhDanhTruong, stri
 public sealed record ProjectMember(int IdDocGia, string VaiTro, string HoTen = "", string MaDinhDanhTruong = "");
 public sealed record AttachmentItem(string TenTep, string DuongDan);
 public sealed record ProjectItem(int IdDauTaiLieu, string? MaNganh, string? KhoaHoc, ProjectMember[] ThanhVien,
-    AttachmentItem[] DanhSachTep, ulong PhienBan);
+    AttachmentItem[] DanhSachTep, ulong PhienBan, string? NhanDe = null, string? LoaiTaiLieu = null);
 public sealed record ProjectSummaryItem(int IdDauTaiLieu, string NhanDe, string LoaiTaiLieu,
     string? MaNganh, string? TenNganh, string? KhoaHoc, string SinhVienThucHien,
     string NguoiHuongDan, int SoTep);

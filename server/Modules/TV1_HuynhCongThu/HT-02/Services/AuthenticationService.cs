@@ -101,7 +101,8 @@ public sealed class AuthenticationService(DatabaseOptions? options = null) : ICa
     public async Task<int> ProvisionAccountAsync(ProvisionAccountRequest request,CancellationToken ct)
     {
         if(string.IsNullOrWhiteSpace(request.Username)||request.Username.Trim().Length>100||string.IsNullOrWhiteSpace(request.Password)||request.Password.Length is <8 or >256)throw new ArgumentException("Tên đăng nhập tối đa 100 ký tự, mật khẩu từ 8–256 ký tự.");
-        if(!new[]{"QUAN_TRI","QUAN_LY_THU_VIEN","BIEN_MUC","THU_THU","DOC_GIA"}.Contains(request.Role)||request.ReaderId is <=0||request.Role=="DOC_GIA"&&request.ReaderId is null)throw new ArgumentException("Vai trò/hồ sơ độc giả không hợp lệ.");
+        if(request.Role=="DOC_GIA")throw new ArgumentException("Đã thu hồi chức năng cấp tài khoản độc giả cho quản trị; tài khoản độc giả được cấp khi nhập danh sách trường.");
+        if(!new[]{"QUAN_TRI","QUAN_LY_THU_VIEN","BIEN_MUC","THU_THU"}.Contains(request.Role)||request.ReaderId is not null)throw new ArgumentException("Vai trò cán bộ hoặc tham số hồ sơ không hợp lệ.");
         var hash=HashPassword(request.Password);
         await using var db=await Factory().OpenAsync(ct);await using var tx=await db.BeginTransactionAsync(ct);var actor=await RequireAsync(db,tx,request.SessionId,new[]{"QUAN_TRI"},ct);
         using var cmd=new MySqlCommand("INSERT INTO TaiKhoan(TenDangNhap,MatKhauDaBam,VaiTro,DangHoatDong,IdDocGia) VALUES(@name,@hash,@role,1,@reader)",db,tx);

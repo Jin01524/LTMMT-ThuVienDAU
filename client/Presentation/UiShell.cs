@@ -15,10 +15,10 @@ public static class WorkspaceRoutes
         new("locations","Dãy kệ và ngăn","Kho tài liệu",CatalogEntry),new("labels","In nhãn ĐKCB và nhãn gáy","Kho tài liệu",CatalogEntry),new("inventory","Kiểm kê","Kho tài liệu",CatalogEntry),new("disposal","Thanh lý","Kho tài liệu",Catalog),
         new("reader-report","Báo cáo độc giả","Báo cáo",Admin),new("stock-report","Báo cáo tài liệu và kho","Báo cáo",Catalog),new("circulation-report","Báo cáo phục vụ bạn đọc","Báo cáo",Desk),new("feedback","Góp ý và đề xuất sách","Trao đổi",["THU_THU","QUAN_LY_THU_VIEN","DOC_GIA"]),
         new("settings","Cấu hình thư viện","Quản trị",Admin),new("audit","Nhật ký thao tác","Quản trị",Admin),new("backup","Sao lưu và phục hồi","Quản trị",Admin),new("provision","Cấp tài khoản","Quản trị",["QUAN_TRI"]),
-        new("help","Hướng dẫn sử dụng","Hỗ trợ",All),new("connection","Kiểm tra kết nối","Hỗ trợ",All),new("void-violation","Hủy hiệu lực phiếu vi phạm","Phục vụ bạn đọc",["QUAN_LY_THU_VIEN"])
+        new("help","Hướng dẫn sử dụng","Hỗ trợ",All),new("connection","Kiểm tra kết nối","Hỗ trợ",All),new("void-violation","Danh sách & hủy phiếu vi phạm","Phục vụ bạn đọc",["QUAN_LY_THU_VIEN"])
     ];
     public static bool CanUse(string id,string role)=>AllRoutes.Any(r=>r.Id==id&&r.Roles.Contains(role)
-        && !(role=="QUAN_LY_THU_VIEN"&&r.Group=="Phục vụ bạn đọc"));
+        && !(role=="QUAN_LY_THU_VIEN"&&r.Group=="Phục vụ bạn đọc"&&r.Id!="void-violation"));
     public static WorkspaceRoute Get(string id)=>AllRoutes.First(r=>r.Id==id);
 }
 
@@ -130,7 +130,7 @@ public sealed class UiShell : UserControl
         home=new UiNavButton{Text="Trang làm việc",Tag="home",Active=true};home.Click+=(_,_)=>NavigationRequested?.Invoke("home");navigation.Controls.Add(home);
         if(value is not null)foreach(var name in new[]{"Phục vụ bạn đọc","Độc giả","Tài liệu","Kho tài liệu","Báo cáo","Trao đổi","Quản trị"})
         {
-            var routes=WorkspaceRoutes.AllRoutes.Where(x=>x.Group==name&&WorkspaceRoutes.CanUse(x.Id,value.Role)&&x.Id!="void-violation").ToArray();if(routes.Length==0)continue;
+            var routes=WorkspaceRoutes.AllRoutes.Where(x=>x.Group==name&&WorkspaceRoutes.CanUse(x.Id,value.Role)).ToArray();if(routes.Length==0)continue;
             var group=new UiNavGroup(name,routes,id=>NavigationRequested?.Invoke(id));groups.Add(group);navigation.Controls.Add(group);group.SizeChanged+=(_,_)=>LayoutNavigation();
         }
         LayoutNavigation();LayoutHeader();
@@ -169,7 +169,7 @@ public sealed class UiShell : UserControl
         if(next is StyledForm styled)styled.WorkspaceRoute=id;PageCreated?.Invoke(next);pages.Add(id,next);content.Controls.Add(next);
         foreach(var page in pages.Values)if(page!=next)page.Hide();
         active=id;next.Show();next.BringToFront();title.Text=meta.Title;breadcrumb.Text=meta.Group.ToUpperInvariant();home.Active=id=="home";home.Invalidate();
-        foreach(var group in groups){group.Current=group.GroupName==meta.Group;group.SelectRoute(id=="void-violation"?"violations":id);if(group.Current)group.SetExpanded(true);}
+        foreach(var group in groups){group.Current=group.GroupName==meta.Group;group.SelectRoute(id);if(group.Current)group.SetExpanded(true);}
         LayoutNavigation();
         if(id=="home")navigation.AutoScrollPosition=Point.Empty;
         else if(groups.FirstOrDefault(group=>group.Current)?.SelectedLink is { } selected)navigation.ScrollControlIntoView(selected);

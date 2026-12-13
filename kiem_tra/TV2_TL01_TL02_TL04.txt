@@ -42,7 +42,10 @@ PASS TL04 rejects loan status
 PASS TL04 rejects disposal status
 PASS TL04 rejects ready without position
 PASS TL04 rejects damaged state without damaged condition
-PASS TL04 make copy ready with location call number price and date
+PASS TL04 rejects SAN_SANG until MARC record is checked
+PASS TL04 fixture MARC save: None
+PASS TL04 fixture MARC check: None
+PASS TL04 make copy ready with checked MARC, location, call number, price and date
 PASS TL04 joins shelf and roundtrips date
 PASS TL04 stale copy edit rejected
 PASS TL04 concurrent copy edits commit exactly one winner

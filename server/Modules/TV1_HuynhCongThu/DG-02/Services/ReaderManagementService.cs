@@ -51,6 +51,7 @@ public sealed class ReaderManagementService(DatabaseOptions options, Authenticat
         }
 
         await using var connection = await connectionFactory.OpenAsync(cancellationToken);
+        await AutoUnlockExpiredSuspensionsAsync(connection, null, null, DateTime.UtcNow.AddHours(7), cancellationToken);
         using var command = connection.CreateCommand();
         var filterSql = term.Length == 0 ? "" : "WHERE d.MaDinhDanhTruong LIKE @term OR d.HoTen LIKE @term";
         command.CommandText = $"{ReaderProfileSelectSql} {filterSql} ORDER BY d.IdDocGia ASC LIMIT 1000";
@@ -130,6 +131,8 @@ public sealed class ReaderManagementService(DatabaseOptions options, Authenticat
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         try
         {
+            var now = DateTime.UtcNow.AddHours(7);
+            await AutoUnlockExpiredSuspensionsAsync(connection, (MySqlTransaction)transaction, request.ReaderId, now, cancellationToken);
             var effectiveFacultyId = request.FacultyId;
             if (effectiveFacultyId.HasValue)
             {
@@ -154,18 +157,18 @@ public sealed class ReaderManagementService(DatabaseOptions options, Authenticat
             int? oldFacultyId;
             string? oldMajorCode, oldReason;
             DateTime? oldBlockedUntil;
-            bool currentlyAllowed, suspensionActive;
-            int activeLoans, unresolvedFines;
+            bool currentlyAllowed;
+            int overdueLoans, unresolvedFines;
 
             using (var lockCmd = new MySqlCommand(@"
                 SELECT d.HoTen, d.LoaiDocGia, d.IdKhoa, d.MaNganh, d.TrangThaiHoSo,
                        d.DuocMuon, d.KhoaDen, d.LyDoKhoa,
-                       (SELECT COUNT(*) FROM ChiTietPhieuMuon c WHERE c.IdDocGia=d.IdDocGia AND c.TrangThai='DANG_MUON'),
-                       (SELECT COUNT(*) FROM ViPham v WHERE v.IdDocGia=d.IdDocGia AND v.TrangThai='CHUA_XU_LY'),
-                       (d.KhoaDen IS NOT NULL AND d.KhoaDen>CURRENT_TIMESTAMP)
+                       (SELECT COUNT(*) FROM ChiTietPhieuMuon c WHERE c.IdDocGia=d.IdDocGia AND c.TrangThai='DANG_MUON' AND c.HanTra<@now),
+                       (SELECT COUNT(*) FROM ViPham v WHERE v.IdDocGia=d.IdDocGia AND v.TrangThai='CHUA_XU_LY')
                 FROM DocGia d WHERE d.IdDocGia=@readerId FOR UPDATE", connection, (MySqlTransaction)transaction))
             {
                 lockCmd.Parameters.AddWithValue("@readerId", request.ReaderId);
+                lockCmd.Parameters.AddWithValue("@now", now);
                 await using var reader = await lockCmd.ExecuteReaderAsync(cancellationToken);
                 if (!await reader.ReadAsync(cancellationToken))
                     throw new KeyNotFoundException("Không tìm thấy hồ sơ độc giả.");
@@ -177,9 +180,8 @@ public sealed class ReaderManagementService(DatabaseOptions options, Authenticat
                 currentlyAllowed = reader.GetBoolean(5);
                 oldBlockedUntil = reader.IsDBNull(6) ? null : reader.GetDateTime(6);
                 oldReason = reader.IsDBNull(7) ? null : reader.GetString(7);
-                activeLoans = reader.GetInt32(8);
+                overdueLoans = reader.GetInt32(8);
                 unresolvedFines = reader.GetInt32(9);
-                suspensionActive = reader.GetBoolean(10);
             }
 
             if (!request.CanBorrow && reason.Length == 0)
@@ -188,10 +190,9 @@ public sealed class ReaderManagementService(DatabaseOptions options, Authenticat
             {
                 if (reason.Length == 0)
                     throw new ArgumentException("Nhập lý do từ 1 đến 300 ký tự khi mở quyền mượn.");
-                if (activeLoans > 0 || unresolvedFines > 0 || suspensionActive)
+                if (overdueLoans > 0 || unresolvedFines > 0)
                     throw new InvalidOperationException(
-                        $"Chưa thể mở quyền mượn: còn {activeLoans} bản đang mượn, {unresolvedFines} vi phạm chưa xử lý " +
-                        "hoặc thời hạn đình chỉ chưa kết thúc.");
+                        $"Chưa thể mở quyền mượn: còn {overdueLoans} bản đang mượn quá hạn và {unresolvedFines} vi phạm chưa xử lý.");
             }
 
             var newBlockedUntil = request.CanBorrow
@@ -283,21 +284,22 @@ public sealed class ReaderManagementService(DatabaseOptions options, Authenticat
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         try
         {
+            var now = DateTime.UtcNow.AddHours(7);
+            await AutoUnlockExpiredSuspensionsAsync(connection, (MySqlTransaction)transaction, readerId, now, cancellationToken);
             using var command = connection.CreateCommand();
             command.Transaction = (MySqlTransaction)transaction;
             command.CommandText = @"
                 SELECT d.DuocMuon,
                        (SELECT COUNT(*) FROM ChiTietPhieuMuon c
-                        WHERE c.IdDocGia=d.IdDocGia AND c.TrangThai='DANG_MUON'),
+                        WHERE c.IdDocGia=d.IdDocGia AND c.TrangThai='DANG_MUON' AND c.HanTra<@now),
                        (SELECT COUNT(*) FROM ViPham v
-                        WHERE v.IdDocGia=d.IdDocGia AND v.TrangThai='CHUA_XU_LY'),
-                       (d.KhoaDen IS NOT NULL AND d.KhoaDen>CURRENT_TIMESTAMP)
+                        WHERE v.IdDocGia=d.IdDocGia AND v.TrangThai='CHUA_XU_LY')
                 FROM DocGia d WHERE d.IdDocGia=@readerId FOR UPDATE";
             command.Parameters.AddWithValue("@readerId", readerId);
+            command.Parameters.AddWithValue("@now", now);
             bool currentlyAllowed;
-            int activeLoans;
+            int overdueLoans;
             int unresolvedFines;
-            bool suspensionActive;
             await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
             {
                 if (!await reader.ReadAsync(cancellationToken))
@@ -305,22 +307,20 @@ public sealed class ReaderManagementService(DatabaseOptions options, Authenticat
                     throw new KeyNotFoundException("Không tìm thấy hồ sơ độc giả.");
                 }
                 currentlyAllowed = reader.GetBoolean(0);
-                activeLoans = reader.GetInt32(1);
+                overdueLoans = reader.GetInt32(1);
                 unresolvedFines = reader.GetInt32(2);
-                suspensionActive = reader.GetBoolean(3);
             }
 
-            if (request.CanBorrow && (activeLoans > 0 || unresolvedFines > 0 || suspensionActive))
+            if (request.CanBorrow && (overdueLoans > 0 || unresolvedFines > 0))
             {
                 throw new InvalidOperationException(
-                    $"Chưa thể mở quyền mượn: còn {activeLoans} bản đang mượn, {unresolvedFines} vi phạm chưa xử lý " +
-                    "hoặc thời hạn đình chỉ chưa kết thúc.");
+                    $"Chưa thể mở quyền mượn: còn {overdueLoans} bản đang mượn quá hạn và {unresolvedFines} vi phạm chưa xử lý.");
             }
 
             if (currentlyAllowed == request.CanBorrow && Nullable.Equals(requestedBlockedUntil, null))
             {
                 await transaction.CommitAsync(cancellationToken);
-                return new BorrowPermissionResult(readerId, currentlyAllowed, null, null, activeLoans, unresolvedFines);
+                return new BorrowPermissionResult(readerId, currentlyAllowed, null, null, overdueLoans, unresolvedFines);
             }
 
             command.Parameters.Clear();
@@ -341,12 +341,44 @@ public sealed class ReaderManagementService(DatabaseOptions options, Authenticat
             await transaction.CommitAsync(cancellationToken);
 
             return new BorrowPermissionResult(
-                readerId, request.CanBorrow, requestedBlockedUntil, request.CanBorrow ? null : reason, activeLoans, unresolvedFines);
+                readerId, request.CanBorrow, requestedBlockedUntil, request.CanBorrow ? null : reason, overdueLoans, unresolvedFines);
         }
         catch
         {
             await transaction.RollbackAsync(cancellationToken);
             throw;
+        }
+    }
+
+    private static async Task AutoUnlockExpiredSuspensionsAsync(
+        MySqlConnection connection, MySqlTransaction? transaction, int? readerId, DateTime now, CancellationToken ct)
+    {
+        var filter = readerId.HasValue ? "AND IdDocGia=@readerId" : "";
+        using var findCmd = new MySqlCommand($@"
+            SELECT IdDocGia FROM DocGia
+            WHERE DuocMuon=0 AND KhoaDen IS NOT NULL AND KhoaDen<=@now {filter}", connection, transaction);
+        findCmd.Parameters.AddWithValue("@now", now);
+        if (readerId.HasValue) findCmd.Parameters.AddWithValue("@readerId", readerId.Value);
+        var expiredIds = new List<int>();
+        await using (var r = await findCmd.ExecuteReaderAsync(ct))
+            while (await r.ReadAsync(ct)) expiredIds.Add(r.GetInt32(0));
+        if (expiredIds.Count == 0) return;
+
+        using var unlockCmd = new MySqlCommand($@"
+            UPDATE DocGia
+            SET DuocMuon=1, KhoaDen=NULL, LyDoKhoa=NULL
+            WHERE DuocMuon=0 AND KhoaDen IS NOT NULL AND KhoaDen<=@now {filter}", connection, transaction);
+        unlockCmd.Parameters.AddWithValue("@now", now);
+        if (readerId.HasValue) unlockCmd.Parameters.AddWithValue("@readerId", readerId.Value);
+        await unlockCmd.ExecuteNonQueryAsync(ct);
+
+        foreach (var id in expiredIds)
+        {
+            using var auditCmd = new MySqlCommand(@"
+                INSERT INTO NhatKy(IdTaiKhoan,HanhDong,BangDuLieu,KhoaBanGhi,ChiTiet)
+                VALUES(NULL,'MO_KHOA_MUON_TU_DONG','DocGia',@id,JSON_OBJECT('LyDo','Hết thời hạn đình chỉ'))", connection, transaction);
+            auditCmd.Parameters.AddWithValue("@id", id.ToString());
+            await auditCmd.ExecuteNonQueryAsync(ct);
         }
     }
 

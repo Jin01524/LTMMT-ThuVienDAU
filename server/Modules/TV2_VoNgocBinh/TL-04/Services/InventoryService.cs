@@ -35,7 +35,15 @@ internal static class InventoryService
             if((await store.Rows("SELECT IdChiTietMuon FROM ChiTietPhieuMuon WHERE IdBanTaiLieu=@id AND TrangThai='DANG_MUON'",ct,("id",item.IdBanTaiLieu))).Count>0)throw new InvalidOperationException("Bản sách còn khoản mượn mở; cần hoàn tất mượn–trả trước khi sửa.");
         }
         // Lock referenced rows so the verified title/location cannot disappear before this write.
-        if((await store.Rows("SELECT IdDauTaiLieu FROM DauTaiLieu WHERE IdDauTaiLieu=@id FOR UPDATE",ct,("id",item.IdDauTaiLieu))).Count==0)throw new InvalidOperationException("Đầu tài liệu không tồn tại.");
+        var titleRows=await store.Rows("SELECT IdDauTaiLieu,PhienBan FROM DauTaiLieu WHERE IdDauTaiLieu=@id FOR UPDATE",ct,("id",item.IdDauTaiLieu));
+        if(titleRows.Count==0)throw new InvalidOperationException("Đầu tài liệu không tồn tại.");
+        if(item.TrangThai=="SAN_SANG")
+        {
+            var marcRows=await store.Rows("SELECT TrangThai,PhienBanDauTaiLieu FROM BieuGhiMARC WHERE IdDauTaiLieu=@id FOR UPDATE",ct,("id",item.IdDauTaiLieu));
+            var titleVersion=Convert.ToUInt64(titleRows[0]["PhienBan"]);
+            if(marcRows.Count==0||marcRows[0]["TrangThai"] as string!="DA_KIEM_TRA"||marcRows[0]["PhienBanDauTaiLieu"] is null or DBNull||Convert.ToUInt64(marcRows[0]["PhienBanDauTaiLieu"])!=titleVersion)
+                throw new InvalidOperationException("Đầu tài liệu chưa kiểm tra biểu ghi MARC21 hoặc đã thay đổi sau lần kiểm tra trước. Vui lòng kiểm tra biểu ghi MARC21 trước khi đưa bản sách sang trạng thái Sẵn sàng.");
+        }
         if(item.IdViTri is int location && (await store.Rows("SELECT IdViTri FROM ViTriLuuTru WHERE IdViTri=@id FOR UPDATE",ct,("id",location))).Count==0)throw new InvalidOperationException("Vị trí không tồn tại.");
         var (dkcb,barcode)=await ResolveCopyIdentifiersAsync(store,item,ct);
         // Explicit parameter list; never construct SQL from client-supplied column names.

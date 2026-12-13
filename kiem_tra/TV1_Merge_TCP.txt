@@ -25,6 +25,10 @@ PASS out-of-range suspensionDays rejected
 PASS librarian locks borrowing with direct suspensionDays
 PASS suspensionDays persists KhoaDen
 PASS librarian unlocks borrowing
+PASS lock reader for auto-unlock expiry check
+PASS search triggers auto-unlock for expired suspension
+PASS expired KhoaDen automatically unlocks reader borrow permission
+PASS admin can no longer provision DOC_GIA accounts
 PASS payload cannot impersonate librarian frame token
 PASS admin locks reader login
 PASS locked reader cannot log in

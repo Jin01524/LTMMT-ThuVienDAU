@@ -75,6 +75,11 @@ try:
  check(timed['borrowBlockedUntil'] is not None and sql('USE ThuVienDAU;SELECT KhoaDen IS NOT NULL FROM DocGia WHERE IdDocGia=1')=='1','suspensionDays persists KhoaDen')
  sql('USE ThuVienDAU;UPDATE DocGia SET KhoaDen=NULL WHERE IdDocGia=1;')
  good('TV1_BORROW_PERMISSION',permission|{'canBorrow':True},librarian,'librarian unlocks borrowing')
+ good('TV1_BORROW_PERMISSION',permission|{'suspensionDays':14},librarian,'lock reader for auto-unlock expiry check')
+ sql("USE ThuVienDAU;UPDATE DocGia SET KhoaDen='2020-01-01 00:00:00' WHERE IdDocGia=1;")
+ reloaded_after_expiry=good('TV1_READER_SEARCH',{'query':'TEST-STUDENT'},librarian,'search triggers auto-unlock for expired suspension')['readers'][0]
+ check(reloaded_after_expiry['canBorrow'] and reloaded_after_expiry['borrowBlockedUntil'] is None,'expired KhoaDen automatically unlocks reader borrow permission')
+ bad('AUTH_PROVISION',{'username':'revoked_reader_acc','password':'Password123!','role':'DOC_GIA','readerId':1},admin,'admin can no longer provision DOC_GIA accounts')
  bad('TV1_BORROW_PERMISSION',permission|{'sessionId':librarian},bm,'payload cannot impersonate librarian frame token')
  target=next(a['id'] for a in accounts if a['role']=='DOC_GIA')
  good('AUTH_READER_STATUS',{'accountId':target,'isActive':False,'reason':'Fixture login lock'},admin,'admin locks reader login')

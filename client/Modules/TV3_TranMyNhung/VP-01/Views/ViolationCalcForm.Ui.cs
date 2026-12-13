@@ -14,6 +14,10 @@ public sealed partial class ViolationCalcForm
     {
         { "keyword", keyword },
         { "grid", grid },
+        { "historyKeyword", historyKeyword },
+        { "historyStatusFilter", historyStatusFilter },
+        { "historySearch", historySearch },
+        { "historyGrid", historyGrid },
         { "selectedSummary", selectedSummary },
         { "method", method },
         { "price", price },
