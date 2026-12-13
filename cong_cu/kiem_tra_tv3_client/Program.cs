@@ -19,10 +19,23 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+        var config = Path.Combine(AppContext.BaseDirectory, "appsettings.local.json");
+        var previous = File.Exists(config) ? File.ReadAllBytes(config) : null;
+        using var reservedPort = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        reservedPort.Start();
+        var unusedPort = ((System.Net.IPEndPoint)reservedPort.LocalEndpoint).Port;
+        reservedPort.Stop();
+        File.WriteAllText(config, System.Text.Json.JsonSerializer.Serialize(new { Server = new { Host="127.0.0.1", Port=unusedPort, TimeoutSeconds=1 } }));
+        try { Run(); }
+        finally { if(previous is null) File.Delete(config); else File.WriteAllBytes(config, previous); }
+    }
+    private static void Run()
+    {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
         var output = Path.Combine(root, "kiem_tra/anh_tv3"); Directory.CreateDirectory(output);
         var logs = new List<string>();
-        void Check(bool condition, string message) { if (!condition) throw new Exception(message); logs.Add("PASS " + message); }
+        void Check(bool condition, string message) { if (!condition) throw new Exception(message); logs.Add("PASS " + message); Console.WriteLine(logs[^1]); }
         var manager = new SessionInfo("fixture-session", 2, null, "fixture", "QUAN_LY_THU_VIEN", "Quản lý thử");
         using (var readerWorkspace = new CirculationWorkspaceForm(manager with { Role = "DOC_GIA", ReaderId = 1 }))
             Check(AllControls(readerWorkspace).OfType<Button>().Count() == 1, "reader workspace exposes feedback only");
@@ -32,11 +45,23 @@ internal static class Program
         foreach (var form in forms)
         using (form)
         {
+            Console.WriteLine("RENDER " + form.GetType().Name);
             // Disable startup data loading only. This test renders actual controls without pretending to test clicks or a physical printer.
             var events = (EventHandlerList)typeof(Component).GetProperty("Events", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form)!;
             foreach (var field in typeof(Form).GetFields(BindingFlags.Static | BindingFlags.NonPublic).Where(f => f.Name.Contains("shown", StringComparison.OrdinalIgnoreCase) || f.Name.Contains("load", StringComparison.OrdinalIgnoreCase)))
             {
                 var key = field.GetValue(null); if (key is not null && events[key] is Delegate handler) events.RemoveHandler(key, handler);
+            }
+            // Native reparenting can raise this event even with startup Load suppressed.
+            foreach (var combo in AllControls(form).OfType<ComboBox>())
+            {
+                var handlers = (EventHandlerList)typeof(Component).GetProperty("Events", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(combo)!;
+                for (Type? type = combo.GetType(); type is not null; type = type.BaseType)
+                    foreach (var field in type.GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Where(field => field.Name.Contains("selectedindexchanged", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var key = field.GetValue(null);
+                        if (key is not null && handlers[key] is Delegate handler) handlers.RemoveHandler(key, handler);
+                    }
             }
             form.StartPosition = FormStartPosition.Manual; form.Location = new(-20000, -20000); form.Show(); Application.DoEvents(); form.PerformLayout();
             Check(form.IsHandleCreated, "construct native controls " + form.GetType().Name);

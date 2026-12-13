@@ -44,12 +44,13 @@ public partial class WorkForm : StyledForm
     }
     protected CopyItem? ChooseCopy()
     {
-        using var p=new CatalogPicker<CopyItem>(Session,"TV2_COPY_LIST","Chọn bản sách",("MaVach","Barcode"),("NhanDe","Nhan đề"),("TrangThai","Trạng thái"));return p.ShowDialog(this)==DialogResult.OK?p.Selection:null;
+        using var p=new CatalogPicker<CopyItem>(Session,"TV2_COPY_LIST","Chọn bản sách",("SoDangKyCaBiet","Số ĐKCB"),("NhanDe","Nhan đề"),("TrangThai","Trạng thái"));return p.ShowDialog(this)==DialogResult.OK?p.Selection:null;
     }
     protected void Export(TableResult table,string name,string context)
     {
         using var save=new SaveFileDialog{Filter="CSV UTF-8|*.csv",FileName=name+".csv"};if(save.ShowDialog(this)!=DialogResult.OK)return;
         static string Cell(string? s){s??="";if(s.Length>0&&"=+-@\t\r".Contains(s[0]))s="'"+s;return "\""+s.Replace("\"","\"\"")+"\"";}
         File.WriteAllLines(save.FileName,new[]{Cell(context),string.Join(",",table.Cot.Select(Cell))}.Concat(table.Dong.Select(row=>string.Join(",",row.Select(Cell)))),new UTF8Encoding(true));Status.Text="Đã xuất: "+save.FileName;
+        if(!IsDisposed)UiDialog.Show(this,"Đã xuất tệp CSV thành công:\n"+save.FileName,"Thành công",MessageBoxButtons.OK,MessageBoxIcon.Information);
     }
 }

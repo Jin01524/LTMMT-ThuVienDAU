@@ -59,6 +59,8 @@ internal static class ReaderImportFileReader
         var worksheet = LoadXml(archive, worksheetPath);
         var sharedStrings = ReadSharedStrings(archive);
         var zeroPadWidths = ReadZeroPadWidths(archive);
+        var dateStyles = ReadDateStyles(archive);
+        var date1904 = (string?)workbook.Root?.Element(MainNs + "workbookPr")?.Attribute("date1904") is "1" or "true";
         var table = new List<string[]>();
         foreach (var row in worksheet.Descendants(MainNs + "row"))
         {
@@ -74,7 +76,10 @@ internal static class ReaderImportFileReader
                     "s" => SharedString(sharedStrings, value),
                     "inlineStr" => string.Concat(cell.Descendants(MainNs + "t").Select(text => text.Value)),
                     "b" => value == "1" ? "TRUE" : "FALSE",
-                    _ => FormatNumericCell(value, (string?)cell.Attribute("s"), zeroPadWidths)
+                    "d" => DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date)
+                        ? date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : value,
+                    _ => FormatDateCell(value, (string?)cell.Attribute("s"), dateStyles, date1904)
+                        ?? FormatNumericCell(value, (string?)cell.Attribute("s"), zeroPadWidths)
                 };
             }
             table.Add(cells.ToArray());
@@ -127,6 +132,33 @@ internal static class ReaderImportFileReader
         return value;
     }
 
+    private static IReadOnlyList<bool> ReadDateStyles(ZipArchive archive)
+    {
+        if (archive.GetEntry("xl/styles.xml") is null) return Array.Empty<bool>();
+        var document = LoadXml(archive, "xl/styles.xml");
+        var formats = document.Root?.Element(MainNs + "numFmts")?.Elements(MainNs + "numFmt")
+            .Where(element => int.TryParse((string?)element.Attribute("numFmtId"), out _))
+            .ToDictionary(element => int.Parse(element.Attribute("numFmtId")!.Value, CultureInfo.InvariantCulture),
+                element => (string?)element.Attribute("formatCode") ?? "") ?? new Dictionary<int, string>();
+        return document.Root?.Element(MainNs + "cellXfs")?.Elements(MainNs + "xf").Select(element =>
+        {
+            if (!int.TryParse((string?)element.Attribute("numFmtId"), out var id)) return false;
+            if (id is >= 14 and <= 22 or >= 27 and <= 36 or >= 50 and <= 58) return true;
+            return formats.TryGetValue(id, out var format)
+                && Regex.IsMatch(Regex.Replace(format, "\"[^\"]*\"|\\\\.|\\[[^\\]]*\\]", ""), "[dy]", RegexOptions.IgnoreCase);
+        }).ToArray() ?? Array.Empty<bool>();
+    }
+
+    private static string? FormatDateCell(string value, string? style, IReadOnlyList<bool> dateStyles, bool date1904)
+    {
+        if (!int.TryParse(style, out var index) || index < 0 || index >= dateStyles.Count || !dateStyles[index]
+            || !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var serial)) return null;
+        // Excel's 1900 calendar includes a fictitious 29 February; do not turn it into a valid DOB.
+        if (!date1904 && Math.Floor(serial) == 60) return "29/02/1900";
+        try { return DateTime.FromOADate(date1904 ? serial + 1462 : serial < 60 ? serial + 1 : serial).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture); }
+        catch (ArgumentException) { return value; }
+    }
+
     private static string SharedString(IReadOnlyList<string> sharedStrings, string index)
         => int.TryParse(index, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value >= 0 && value < sharedStrings.Count
             ? sharedStrings[value]
@@ -176,7 +208,7 @@ internal static class ReaderImportFileReader
                 else staffId = genericCode;
             }
             result.Add(new ReaderImportRow(index + 1, studentId, staffId, Get("hoten"), type,
-                Get("makhoa"), Get("manganh"), Get("khoahoc"), Get("trangthaihoctap"), Get("thudientu")));
+                Get("makhoa"), Get("manganh"), type == "SINH_VIEN" ? DeriveCohortFromStudentId(studentId) ?? "" : "", Get("trangthaihoctap"), Get("thudientu"), Get("ngaysinh")));
         }
         return result;
     }
@@ -196,9 +228,10 @@ internal static class ReaderImportFileReader
                 "loaidocgia" or "doituong" or "loaidoituong" => "loaidocgia",
                 "makhoa" or "khoaphongban" or "facultycode" => "makhoa",
                 "manganh" or "majorcode" => "manganh",
-                "khoahoc" or "nienkhoa" or "khoalop" => "khoahoc",
+                "khoahoc" or "nienkhoa" or "khoalop" => throw new InvalidDataException("Định dạng file nhập không còn sử dụng cột Khóa học; hệ thống tự xác định khóa học từ 2 chữ số đầu của mã sinh viên (vd: 2351220274 → Khóa 23)."),
                 "trangthaihoctap" or "trangthaicongtac" or "tinhtranghoctap" or "trangthai" => "trangthaihoctap",
                 "thudientu" or "email" or "emailtruong" => "thudientu",
+                "ngaysinh" or "ngaythangnamsinh" or "dateofbirth" or "dob" => "ngaysinh",
                 _ => ""
             };
             if (key.Length > 0 && !result.TryAdd(key, index))
@@ -207,6 +240,14 @@ internal static class ReaderImportFileReader
         if (result.ContainsKey("madinhdanhtruong") && (result.ContainsKey("masinhvien") || result.ContainsKey("magiangvien")))
             throw new InvalidDataException("Dùng cột mã tổng quát hoặc cột mã riêng, không dùng đồng thời cả hai dạng.");
         return result;
+    }
+
+    internal static string? DeriveCohortFromStudentId(string? code)
+    {
+        var normalized = string.Concat((code ?? "").Where(character => !char.IsWhiteSpace(character)));
+        return normalized.Length >= 2 && normalized[0] is >= '1' and <= '9' && char.IsDigit(normalized[1])
+            ? "K" + normalized[..2]
+            : null;
     }
 
     private static string NormalizeHeader(string value)

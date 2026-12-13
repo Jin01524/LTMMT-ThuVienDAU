@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using MySql.Data.MySqlClient;
 
 namespace ThuVienDAU.Configuration;
@@ -33,24 +34,49 @@ public sealed class DatabaseOptions
             PropertyNameCaseInsensitive = true
         }) ?? throw new InvalidOperationException("Cấu hình MySQL không hợp lệ.");
 
-        if (string.IsNullOrWhiteSpace(options.Server) ||
-            string.IsNullOrWhiteSpace(options.Database) ||
-            string.IsNullOrWhiteSpace(options.User) || options.Port is 0 or > 65535)
+        options.Validate();
+        return options;
+    }
+
+    public void Validate()
+    {
+        if (string.IsNullOrWhiteSpace(Server) ||
+            string.IsNullOrWhiteSpace(Database) ||
+            string.IsNullOrWhiteSpace(User) || Port is 0 or > 65535)
         {
             throw new InvalidOperationException("Kiểm tra máy chủ, cổng, tên CSDL và tài khoản MySQL.");
         }
 
-        if (!Enum.TryParse<MySqlSslMode>(options.SslMode, true, out var sslMode) ||
+        if (!Enum.TryParse<MySqlSslMode>(SslMode, true, out var sslMode) ||
             !Enum.IsDefined(sslMode))
         {
             throw new InvalidOperationException("Giá trị SslMode không hợp lệ.");
         }
 
-        return options;
+    }
+
+    // Merge only the MySql section; never erase other server settings on disk.
+    public void Save()
+    {
+        Validate();
+        var path = Path.Combine(AppContext.BaseDirectory, "appsettings.local.json");
+        var root = File.Exists(path)
+            ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+                ?? throw new InvalidOperationException("Cấu hình server phải là một đối tượng JSON.")
+            : new JsonObject();
+        root["MySql"] = JsonSerializer.SerializeToNode(this);
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temporary, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
 
     public string BuildConnectionString()
     {
+        Validate();
         var builder = new MySqlConnectionStringBuilder
         {
             Server = Server,

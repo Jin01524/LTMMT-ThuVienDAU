@@ -1,0 +1,235 @@
+BÁO CÁO KIỂM THỬ LUỒNG CÔNG VIỆC THEO TÁC NHÂN
+Hệ thống quản lý thư viện Đại học Kiến trúc Đà Nẵng
+Tổng hợp: 10/12/2026
+
+1. PHẠM VI VÀ KẾT LUẬN
+
+Đã kiểm thử bản mã nguồn cục bộ đang có, gồm các thay đổi chưa commit,
+trên nhánh feature/server-khoi-chay, HEAD nền 8973211.
+Các lượt kiểm thử chính được thực hiện ngày 09/12/2026; kiểm chứng bổ sung
+và tổng hợp kết quả hoàn tất ngày 10/12/2026.
+
+Kết luận: các luồng nghiệp vụ chính chạy được qua TCP/MySQL, các bộ kiểm
+thử chức năng hiện hành đều đạt sau khi đồng bộ bộ test với vai trò/log mới.
+Chưa thể kết luận mọi workflow hoàn chỉnh: còn nhánh quản lý không có
+đường thao tác trên giao diện, điều kiện quyền MySQL cho backup và cấu
+hình lịch miễn phạt chưa hoàn tất.
+
+MySQL, cổng TCP, tài khoản, sách, người đọc và tệp PDF thử đều thuộc
+fixture riêng trong .tooling. Không nhập dữ liệu thử vào CSDL thư viện thật.
+Sau kiểm thử, các tiến trình fixture đã dừng. Ảnh/log kiểm thử cũ đã được
+trả về trạng thái ban đầu; bằng chứng mới giữ riêng trong:
+.tooling/actor-workflow-audit-20261209/
+
+2. KẾT QUẢ THEO TÁC NHÂN
+
+QUẢN TRỊ HỆ THỐNG
+- Đăng nhập/đăng xuất, cấp tài khoản và vai trò: đạt.
+- Từ chối tác nhân khác gọi AUTH_PROVISION: đạt, không thêm tài khoản.
+- Tra cứu nhật ký và cấu hình: đạt.
+- Sao lưu SQL kèm PDF, phục hồi, giữ backup an toàn, buộc phiên cũ đăng
+  nhập lại: đạt khi kết nối MySQL có đủ quyền.
+- Cần xử lý điều kiện quyền backup ở mục 4.2.
+
+QUẢN LÝ THƯ VIỆN
+- Đọc Excel/CSV, xem trước, nhập dòng hợp lệ và báo dòng lỗi: đạt.
+- Tự cấp tài khoản sinh viên theo MSSV/ngày sinh ddMMyyyy: đạt.
+- Nhập 500 sinh viên qua client TCP, tạo 500 tài khoản: đạt.
+- Nhập lại giữ nguyên tài khoản, mật khẩu đã đổi và trạng thái khóa: đạt.
+- Hồ sơ sinh viên cũ chưa có tài khoản được bổ sung khi có ngày sinh hợp lệ.
+- Khóa/mở quyền mượn độc lập với khóa đăng nhập: đạt.
+- Duyệt/từ chối thanh lý; chặn sách có khoản mượn mở: đạt.
+- Báo cáo độc giả, tài liệu/kho và lưu thông: đạt các ca đã chạy.
+- Sao lưu/phục hồi bằng tài khoản ứng dụng Quản lý: đạt với kết nối DB đủ quyền.
+- Nhóm Phục vụ bạn đọc được ẩn đúng yêu cầu mới.
+- Có nhánh quản lý bị mất đường truy cập do việc ẩn nhóm: xem mục 4.1.
+
+BIÊN MỤC
+- DDC23: giữ số 0 đầu, không tự xác nhận mã seed, bắt buộc thông tin nguồn
+  và vị trí tra cứu khi xác nhận; chặn sửa đè phiên bản cũ: đạt.
+- MARC21: trường lặp, thứ tự trường/trường con, chỉ thị trống, độ dài
+  trường cố định, kiểm tra và đồng bộ thông tin đầu tài liệu: đạt.
+- Bản sách/vị trí: chặn trùng barcode/ĐKCB, giá không hợp lệ, vị trí rỗng,
+  sửa đè và sửa sách có khoản mượn mở: đạt.
+- Đồ án/luận văn và PDF: truyền nhiều frame, khớp nội dung, chặn đường
+  dẫn không hợp lệ, đọc nhầm đầu tài liệu và tệp không phải PDF: đạt.
+- Kiểm kê: loại sách đang mượn khi lập danh sách; chặn chốt khi sách chưa
+  kiểm phát sinh mượn; phát hiện sai vị trí, hỏng, thiếu, thừa và quét trùng: đạt.
+- Đề nghị thanh lý nhưng không tự duyệt: đạt.
+- Khóa/mở đăng nhập độc giả; không thay quyền mượn: đạt.
+
+THỦ THƯ
+- Mượn: đúng giờ phục vụ từng buổi; chặn 15 phút cuối buổi, ngày nghỉ
+  theo cấu hình, vượt hạn mức và trùng nhan đề: đạt.
+- Sinh viên tối đa 2 đầu sách/10 ngày; cán bộ tối đa 3 đầu sách/15 ngày: đạt.
+- Hai yêu cầu không mượn cùng một bản sách được đồng thời: đạt.
+- Trả một phần/toàn bộ; sách mất/hỏng và rollback cả lô nếu dữ liệu cũ: đạt.
+- Gia hạn: chọn hạn mới, yêu cầu xác nhận không có người khác đăng ký,
+  kiểm tra điều kiện mượn và số lần đã gia hạn: đạt.
+- Quá hạn: tính lại tiền ở server, bỏ ngày lễ/Tết đã cấu hình, không tin
+  số tiền/ngày do client gửi: đạt trong lịch thử đã xác nhận.
+- Mất sách đền tiền 2 lần giá bìa, đền sách thu 20.000 đồng; cán bộ quá
+  hạn tạo thông báo đơn vị thay vì phạt tiền: đạt.
+- Thu tiền nhiều khoản cùng độc giả, chặn thu hai lần/trộn độc giả,
+  giữ nguyên đình chỉ do Quản lý đặt: đạt.
+- Phòng đọc: xác nhận giao thẻ/chìa khóa, không cấp trùng chìa khóa,
+  kiểm chìa trả và cho ghi nhận ra sau giờ đóng cửa: đạt.
+- Xử lý phản hồi, báo cáo và dữ liệu in lại phiếu: đạt.
+- Các trường hợp phải chuyển Quản lý xử lý vẫn vướng giao diện: mục 4.1.
+
+ĐỘC GIẢ
+- Đăng nhập bằng tài khoản đã cấp; sinh viên tự cấp dùng MSSV và mật
+  khẩu ngày sinh, ví dụ 01/05/2004 -> 01052004: đạt.
+- Tài khoản khóa/hết phiên/đăng xuất không tiếp tục gọi nghiệp vụ: đạt.
+- Gửi góp ý/đề xuất/đánh giá; chỉ xem phản hồi của mình; không giả mã
+  người khác và không xử lý phản hồi thay nhân viên: đạt.
+- Không gọi được các chức năng nhân viên ngoài quyền: đạt các lệnh đã thử.
+- Chức năng thực có hiện nay chủ yếu là phản hồi; không suy diễn rằng
+  độc giả có màn hình tự mượn hoặc tự gia hạn.
+
+3. BỘ KIỂM THỬ VÀ BẰNG CHỨNG
+
+Tên bộ                         Kết quả
+Server host/config             16 kiểm tra đạt
+TCP transport                  21 kiểm tra đạt, gồm 40 client đồng thời
+TV1 server                     38 kiểm tra đạt
+TV1 client/parser              33 kiểm tra đạt, gồm nhập 500 tài khoản
+TV2 tài liệu/bản sách          62 kiểm tra đạt
+TV2 MARC/PDF/kiểm kê/thanh lý  123 kiểm tra đạt
+TV3 nghiệp vụ lưu thông       188 kiểm tra đạt
+Bootstrap/CSDL                 66 kiểm tra đạt
+Launcher GUI                   56 kiểm tra đạt
+Menu theo vai trò              24 kiểm tra đạt
+Native UI dựng/render          37 kiểm tra đạt; một route không có vai trò mở
+Thao tác UI với TCP giả lập      5 nhóm kiểm tra đạt
+TV2 client/barcode              20 kiểm tra đạt
+TV3 client dựng/render          19 kiểm tra đạt
+Ma trận chéo vai trò/API        85 ca; 83 khớp kỳ vọng menu,
+                               2 khác biệt đọc cấu hình cần chốt (mục 4.4)
+Backup/restore đặc biệt         Đã xác nhận cả trường hợp thiếu quyền DB
+                               và luồng thành công với kết nối đủ quyền.
+
+Không cộng các số trên thành số workflow duy nhất. Một quy tắc có thể
+được kiểm tra ở nhiều tầng và các bộ có ca setup/boundary riêng.
+
+Log từng bộ: .tooling/actor-workflow-audit-20261209/*.log
+Ma trận API: extended-results.json
+Backup/restore: backup-probe-results.json và backup-probe.log
+Ảnh/log mới: current-evidence/
+Trạng thái ban đầu: initial-git-status.txt và initial-evidence/
+
+4. CÁC ĐIỂM CÒN VƯỚNG
+
+4.1. ƯU TIÊN CAO - BA NHÁNH QUẢN LÝ KHÔNG CÓ ĐƯỜNG MỞ TRÊN UI
+
+Hiện CanUse chặn toàn bộ route thuộc nhóm Phục vụ bạn đọc cho Quản lý.
+Điều này đáp ứng yêu cầu ẩn nhóm, nhưng đồng thời:
+- Hủy hiệu lực phiếu vi phạm chỉ cho Quản lý, nằm trong chính nhóm bị ẩn.
+- Xác định giá tương đương khi sách mất không ghi giá chỉ cho Quản lý,
+  nằm ở màn hình xử lý vi phạm cũng bị ẩn.
+- Xác định phí tái tạo/thay thế trang hỏng chỉ cho Quản lý, cùng màn hình.
+
+Thủ thư bị server từ chối các thao tác đặc biệt này; các vai trò còn lại
+cũng không được thực hiện. Vì vậy người dùng không thể hoàn thành ba
+nhánh bằng giao diện hiện tại, dù API của Quản lý xử lý được.
+
+Đề xuất: giữ ẩn nhóm phục vụ trực tiếp đối với Quản lý, nhưng bổ sung
+một khu vực phê duyệt/xử lý đặc biệt dành riêng cho Quản lý.
+Chưa thay đổi quyết định nghiệp vụ hoặc menu trong lượt kiểm thử này.
+
+Vị trí:
+client/Presentation/UiShell.cs:18-21,125,145
+server/Modules/TV3_TranMyNhung/VP-01/ViolationService.cs:75-85
+
+4.2. ĐIỀU KIỆN VẬN HÀNH - QUYỀN MYSQL CHO SAO LƯU
+
+Tái hiện bằng user MySQL fixture được cấp ALL PRIVILEGES trong schema
+ThuVienDAU, trong khi routine được tạo bởi một user DB khác:
+  mysqldump: fixture has insufficient privileges to SHOW CREATE PROCEDURE
+  DoiTrangThaiDangNhapDocGia
+
+API tạo backup trả lỗi, không tạo được bản sao lưu hoàn chỉnh. Khi đổi
+riêng kết nối DB thử sang user có đủ quyền, cả Quản trị và Quản lý đều:
+- Tạo backup được SQL và PDF.
+- Xác nhận sai không làm thay đổi dữ liệu.
+- Phục hồi dữ liệu và PDF đúng nội dung trước đó.
+- Giữ bản sao lưu an toàn.
+- Hủy các phiên cũ; đăng nhập lại thành công.
+
+Đây là yêu cầu quyền thực tế, không phải mọi kết nối MySQL đều bị lỗi.
+Cần kiểm tra quyền đọc định nghĩa routine trước khi vận hành backup
+và hướng dẫn lỗi cụ thể hơn. Không tự cấp thêm quyền trên MySQL thật.
+
+Vị trí:
+server/Modules/TV1_HuynhCongThu/HT-04/Services/DatabaseBackupService.cs
+
+4.3. CHỜ CẤU HÌNH - LỊCH LỄ/TẾT MIỄN PHẠT
+
+Cau_hinh_du_an.json trong nguồn và cả hai thư mục server phát hành
+được kiểm tra đều có:
+  DaXacNhanLichMienPhat = false
+  NgayLeTetMienPhat = []
+
+Do đó luồng chốt phạt quá hạn sinh viên bị chặn theo thiết kế. Các ca
+phạt đã đạt dùng lịch thử đã xác nhận, không chứng minh cấu hình triển
+khai hiện tại đã sẵn sàng. Cần thư viện xác nhận lịch thực tế rồi cấu hình.
+
+Vị trí:
+csdl/Cau_hinh_du_an.json
+server/Modules/TV3_TranMyNhung/VP-01/ViolationService.cs:63
+
+4.4. CẦN THỐNG NHẤT - QUYỀN ĐỌC CẤU HÌNH
+
+Menu cấu hình chỉ hiện cho Quản trị/Quản lý, nhưng API TV1_CONFIGURATION
+cho phép cả Biên mục và Thủ thư đọc JSON cấu hình nghiệp vụ. Hai ca
+khác biệt trong ma trận API xuất phát từ việc này.
+
+API này chỉ đọc cấu hình nghiệp vụ, không trả mật khẩu MySQL và không
+cho sửa cấu hình. Chưa kết luận đây là leo thang quyền; cần thống nhất
+việc nhân viên được đọc cấu hình là chủ đích hay phải khớp menu.
+
+Vị trí:
+server/Modules/TV1_HuynhCongThu/HT-03/Services/SystemAdministrationService.cs:14-16,75-84
+client/Presentation/UiShell.cs
+
+4.5. TÀI LIỆU CŨ CHƯA THEO KỊP CODE
+
+DG01_Quy_tac_nhap_doc_gia.md vẫn nói không dùng ngày sinh và không
+tạo tài khoản từ file, trong khi luồng sinh viên mới đã thực hiện cả hai
+theo quyết định mới. Workflow.md còn mô tả giai đoạn chưa lập trình và
+cách cấp đăng nhập chưa chốt. Đây là sai lệch tài liệu, không phải lỗi
+thực thi trong các ca import đã chạy.
+
+5. NHỮNG GÌ ĐÃ ĐIỀU CHỈNH TRONG BỘ TEST
+
+- TV2: không còn giả định dòng stdout đầu tiên phải là demo token;
+  đọc đúng dòng token và tiêu thụ log để tránh đầy pipe.
+- UI smoke: dùng Thủ thư cho mượn sách rồi chuyển Biên mục cho DDC/MARC,
+  thay cho tài khoản Quản lý không còn được mở màn hình mượn.
+- TV3 render: dùng cấu hình TCP thử riêng, loại auto-query phát sinh
+  do ComboBox/reparent để tránh hộp thoại chặn bài test dựng giao diện.
+
+Các thay đổi này nằm trong cong_cu. Không sửa nghiệp vụ sản phẩm, không
+đổi phân quyền hoặc tự điền lịch lễ/Tết trong lượt rà soát này.
+
+6. GIỚI HẠN CỦA KẾT QUẢ
+
+- Các luồng server chạy qua TCP/MySQL thật nhưng dùng dữ liệu tổng hợp.
+- Có kiểm thử thao tác nút mượn/quét/xóa dòng/in dữ liệu phiếu và sửa
+  DDC/MARC với TCP fixture; không khẳng định đã tự bấm mọi hộp thoại của
+  tất cả màn hình end-to-end.
+- Đã dựng/render giao diện ở nhiều vai trò và ba kích thước cửa sổ;
+  chưa thử máy in, máy quét mã vạch vật lý hoặc nhiều máy thật qua LAN.
+- DDC/MARC kiểm ràng buộc và trao đổi dữ liệu bằng ví dụ thử. Việc cán bộ
+  thư viện đối chiếu mã phân loại với bộ DDC23 bản in cần nghiệm thu riêng.
+- Các bản chạy trong client/bin và server-khoi-chay/win-x64 có hash khác
+  các bản cập nhật đã đóng gói. Khi thử tay phải dùng đúng server/client
+  cập nhật; cửa sổ đã mở trước đó không tự nhận code mới.
+
+7. ĐỀ NGHỊ XỬ LÝ TIẾP
+
+1) Chốt nơi thao tác ba nhánh phê duyệt đặc biệt của Quản lý.
+2) Chuẩn hóa yêu cầu quyền MySQL và kiểm tra trước khi sao lưu.
+3) Nhận/xác nhận lịch lễ/Tết thật để mở luồng chốt phạt sinh viên.
+4) Chốt quyền đọc cấu hình của Thủ thư/Biên mục và cập nhật tài liệu cũ.
+5) Nghiệm thu bằng máy in/quét và hai máy LAN nếu cần trình diễn thực tế.

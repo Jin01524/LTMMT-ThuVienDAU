@@ -1,6 +1,6 @@
 from pathlib import Path
 from datetime import datetime,timedelta,timezone
-import subprocess,socket,json,struct,time,shutil,os,sys
+import subprocess,socket,json,struct,time,shutil,os,sys,threading
 from concurrent.futures import ThreadPoolExecutor
 r=Path(__file__).resolve().parents[2];work=r/'.tooling'/('tv2-fixture-'+str(time.time_ns()));work.mkdir(parents=True);data=work/'mysql-data';data.mkdir();bindir=work/'server-fixture';shutil.copytree(r/'server/bin/Release/net10.0',bindir,ignore=shutil.ignore_patterns('appsettings.local.json'))
 mysqlbin=Path(sys.argv[1]) if len(sys.argv)>1 else Path('C:/Program Files/MySQL/MySQL Server 8.0/bin'); flags=subprocess.CREATE_NO_WINDOW
@@ -42,7 +42,20 @@ try:
  account=int(sql('USE ThuVienDAU;SELECT IdTaiKhoan FROM TaiKhoan LIMIT 1;'))
  (bindir/'appsettings.local.json').write_text(json.dumps({'MySql':{'Server':'127.0.0.1','Port':pdb,'Database':'ThuVienDAU','User':'fixture','Password':'test-only-password','SslMode':'Preferred'}}),'utf8')
  server=subprocess.Popen(['dotnet',str(bindir/'ThuVienDAU.Server.dll'),'--port',str(pserver),'--tv2-demo-account',str(account)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf8',creationflags=flags)
- first=server.stdout.readline();assert first.startswith('TV2 DEMO TOKEN'),first;token=first.split(': ',1)[1].strip()
+ token=None
+ for _ in range(20):
+  line=server.stdout.readline()
+  if not line:raise RuntimeError('Server stopped before issuing isolated development token')
+  if line.startswith('TV2 DEMO TOKEN'):
+   token=line.split(': ',1)[1].strip();break
+ assert token,'Isolated development token missing'
+ # The shared host now writes lifecycle/request logs. Drain redirected pipes so
+ # logging cannot fill the pipe and stall the server during a long test run.
+ def drain(stream,name):
+  with (work/name).open('w',encoding='utf8') as output:
+   for line in stream:output.write(line)
+ threading.Thread(target=drain,args=(server.stdout,'server-stdout.log'),daemon=True).start()
+ threading.Thread(target=drain,args=(server.stderr,'server-stderr.log'),daemon=True).start()
  for i in range(50):
   try:request('PING');break
   except OSError:time.sleep(.1)
@@ -107,6 +120,8 @@ try:
  check(request('TV2_COPY_LOOKUP',{'maVach':'TV2-BC01'},token)['data']['dangCoKhoanMuonMo'],'TL04 handoff exposes open loan for circulation recheck')
  sql(f"USE ThuVienDAU;UPDATE TaiKhoan SET VaiTro='THU_THU' WHERE IdTaiKhoan={account};")
  check(request('TV2_COPY_LOOKUP',{'maVach':'TV2-BC01'},token)['success'],'TL04 librarian may read exact barcode for circulation')
+ check(request('TV2_TITLE_LIST',{'text':'','offset':0},token)['success'] and request('TV2_COPY_LIST',{'text':'','offset':0},token)['success'],'librarian may search title and copy lists view-only')
+ check(not request('TV2_TITLE_SAVE',title,token)['success'],'TL02 librarian cannot edit or add titles')
  check(not request('TV2_COPY_SAVE',ready,token)['success'] and not request('TV2_LOCATION_LIST',{},token)['success'],'TL04 librarian cannot write or browse catalog locations')
  sql(f"USE ThuVienDAU;UPDATE TaiKhoan SET VaiTro='BIEN_MUC' WHERE IdTaiKhoan={account};UPDATE ChiTietPhieuMuon SET TrangThai='DA_TRA',ThoiDiemTra=NOW(),IdNguoiNhanTra={account};UPDATE BanTaiLieu SET TrangThai='THANH_LY' WHERE IdBanTaiLieu={ready['idBanTaiLieu']};")
  rows=request('TV2_COPY_LIST',{'text':'TV2-BC01'},token)['data'];disposed=rows[0]

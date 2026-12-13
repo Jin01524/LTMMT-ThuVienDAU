@@ -17,7 +17,7 @@ namespace ThuVienDAU.Circulation.LT04
         private readonly CheckBox _chkDate = new CheckBox { Text = "Lọc ngày mượn:", AutoSize = true, Padding = new Padding(6, 4, 0, 0) };
         private readonly DateTimePicker _dtFrom = new DateTimePicker { Width = 115, Format = DateTimePickerFormat.Short, Enabled = false };
         private readonly DateTimePicker _dtTo = new DateTimePicker { Width = 115, Format = DateTimePickerFormat.Short, Enabled = false };
-        private readonly Button _btnSearch = new Button { Text = "Tra cứu", Width = 100 };
+        private readonly Button _btnSearch = new Button { Text = "Tìm kiếm", Width = 100 };
 
         private readonly DataGridView _grid = new DataGridView
         {
@@ -29,11 +29,13 @@ namespace ThuVienDAU.Circulation.LT04
         };
 
         private readonly Label _lblStats = new Label { AutoSize = true, Text = "Đang tải dữ liệu..." };
+        private readonly ThuVienDAU.Presentation.UiGridPager _pager;
         private List<LoanHistoryRecord> _records = new List<LoanHistoryRecord>();
 
         public LoanHistoryForm(ThuVienDAU.Models.SessionInfo session)
         {
             _service = new LoanHistoryService(session);
+            _pager = ThuVienDAU.Presentation.UiGridPager.Attach(_grid, 330);
             Text = "LT-04 · In phiếu mượn, biên lai và lịch sử";
             Size = new Size(1060, 600);
             StartPosition = FormStartPosition.CenterParent;
@@ -50,7 +52,7 @@ namespace ThuVienDAU.Circulation.LT04
 
             var grpFilter = new GroupBox { Text = "Bộ lọc tra cứu phiếu mượn & lịch sử lưu thông", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
             var row = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-            row.Controls.Add(new Label { Text = "Từ khóa (Mã thẻ/Tên/Barcode/Mã phiếu):", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
+            row.Controls.Add(new Label { Text = "Từ khóa (Mã thẻ/Tên/Số ĐKCB/Mã phiếu):", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
             row.Controls.Add(_txtKeyword);
             row.Controls.Add(new Label { Text = "Trạng thái:", AutoSize = true, Padding = new Padding(6, 6, 0, 0) });
             row.Controls.Add(_cboStatus);
@@ -64,8 +66,9 @@ namespace ThuVienDAU.Circulation.LT04
             _grid.Columns.Add("LoanId", "Mã phiếu");
             _grid.Columns.Add("LoanStatus", "TT Phiếu");
             _grid.Columns.Add("Reader", "Độc giả");
-            _grid.Columns.Add("Barcode", "Mã vạch");
+            _grid.Columns.Add("RegNo", "Số ĐKCB");
             _grid.Columns.Add("TitleName", "Nhan đề tài liệu");
+            _grid.Columns.Add("Purpose", "Mục đích mượn");
             _grid.Columns.Add("BorrowedAt", "Ngày mượn");
             _grid.Columns.Add("DueDate", "Hạn trả");
             _grid.Columns.Add("ReturnedAt", "Ngày trả");
@@ -96,9 +99,10 @@ namespace ThuVienDAU.Circulation.LT04
             _grid.CellDoubleClick += (s, e) => ShowDetailDialog(e.RowIndex);
 
             Load += async (s, e) => await LoadDataAsync();
+            ConfigureRefresh(() => LoadDataAsync(keepPage: true));
         }
 
-        private async Task LoadDataAsync()
+        private async Task LoadDataAsync(bool keepPage = false)
         {
             try
             {
@@ -113,7 +117,7 @@ namespace ThuVienDAU.Circulation.LT04
                 };
 
                 _records = await _service.SearchHistoryAsync(filter);
-                RefreshGrid();
+                RefreshGrid(keepPage);
             }
             catch (Exception ex)
             {
@@ -125,34 +129,40 @@ namespace ThuVienDAU.Circulation.LT04
             }
         }
 
-        private void RefreshGrid()
+        private void RefreshGrid(bool keepPage = false)
         {
-            _grid.Rows.Clear();
-            foreach (var r in _records)
+            _pager.SetManual(_records.Count, (offset, count) =>
             {
-                string statusText = r.IsOverdue
-                    ? $"QUÁ HẠN ({r.OverdueDays} ngày)"
-                    : r.DetailStatus;
+                _grid.Rows.Clear();
+                for (int i = 0; i < count; i++)
+                {
+                    var r = _records[offset + i];
+                    string statusText = r.IsOverdue
+                        ? $"QUÁ HẠN ({r.OverdueDays} ngày)"
+                        : r.DetailStatus;
 
-                int idx = _grid.Rows.Add(
-                    $"#{r.LoanId}",
-                    r.LoanStatus,
-                    $"{r.ReaderName} ({r.ReaderCode})",
-                    r.Barcode,
-                    r.TitleName,
-                    r.BorrowedAt.ToString("dd/MM/yyyy HH:mm"),
-                    r.DueDate.ToString("dd/MM/yyyy HH:mm"),
-                    r.ReturnedAt.HasValue ? r.ReturnedAt.Value.ToString("dd/MM/yyyy HH:mm") : "—",
-                    $"{r.RenewCount} lần",
-                    statusText);
+                    int idx = _grid.Rows.Add(
+                        $"#{r.LoanId}",
+                        r.LoanStatus,
+                        $"{r.ReaderName} ({r.ReaderCode})",
+                        string.IsNullOrWhiteSpace(r.RegistrationNumber) ? r.Barcode : r.RegistrationNumber,
+                        r.TitleName,
+                        string.IsNullOrWhiteSpace(r.BorrowPurposeLabel) ? "Mượn thông thường" : r.BorrowPurposeLabel,
+                        r.BorrowedAt.ToString("dd/MM/yyyy HH:mm"),
+                        r.DueDate.ToString("dd/MM/yyyy HH:mm"),
+                        r.ReturnedAt.HasValue ? r.ReturnedAt.Value.ToString("dd/MM/yyyy HH:mm") : "—",
+                        $"{r.RenewCount} lần",
+                        statusText);
+                    _grid.Rows[idx].Tag = r;
 
-                if (r.IsOverdue || r.DetailStatus == "HU_HONG" || r.DetailStatus == "MAT")
-                    _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Firebrick;
-                else if (r.DetailStatus == "DANG_MUON")
-                    _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkBlue;
-                else
-                    _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkGreen;
-            }
+                    if (r.IsOverdue || r.DetailStatus == "HU_HONG" || r.DetailStatus == "MAT")
+                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Firebrick;
+                    else if (r.DetailStatus == "DANG_MUON")
+                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkBlue;
+                    else
+                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkGreen;
+                }
+            }, resetPage: !keepPage);
 
             int activeCount = _records.Count(x => x.DetailStatus == "DANG_MUON");
             int overdueCount = _records.Count(x => x.IsOverdue);
@@ -163,13 +173,14 @@ namespace ThuVienDAU.Circulation.LT04
 
         private void ShowDetailDialog(int rowIndex)
         {
-            if (rowIndex < 0 || rowIndex >= _records.Count) return;
-            var r = _records[rowIndex];
+            if (rowIndex < 0 || rowIndex >= _grid.Rows.Count || _grid.Rows[rowIndex].Tag is not LoanHistoryRecord r) return;
 
             string msg =
                 $"Mã phiếu mượn: #{r.LoanId} ({r.LoanStatus})\n" +
                 $"Độc giả: {r.ReaderName} - Mã thẻ: {r.ReaderCode} ({r.ReaderType})\n" +
-                $"Tài liệu: [{r.Barcode} | ĐKCB: {r.RegistrationNumber}] {r.TitleName}\n" +
+                $"Tài liệu: [ĐKCB: {(string.IsNullOrWhiteSpace(r.RegistrationNumber) ? r.Barcode : r.RegistrationNumber)}] {r.TitleName}\n" +
+                $"Mục đích mượn: {(string.IsNullOrWhiteSpace(r.BorrowPurposeLabel) ? "Mượn thông thường" : r.BorrowPurposeLabel)}" +
+                (string.IsNullOrWhiteSpace(r.PurposeNote) ? "\n" : $" ({r.PurposeNote})\n") +
                 $"Thời điểm mượn: {r.BorrowedAt:dd/MM/yyyy HH:mm}\n" +
                 $"Hạn trả: {r.DueDate:dd/MM/yyyy HH:mm} (Đã gia hạn {r.RenewCount} lần)\n" +
                 $"Thời điểm trả: {(r.ReturnedAt.HasValue ? r.ReturnedAt.Value.ToString("dd/MM/yyyy HH:mm") : "Chưa trả")}\n" +

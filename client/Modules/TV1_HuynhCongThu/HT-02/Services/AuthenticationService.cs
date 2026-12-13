@@ -15,5 +15,6 @@ public sealed class AuthenticationService(TcpCommandClient transport)
     public async Task<IReadOnlyList<AccountItem>> GetAccountsAsync(string id,CancellationToken ct=default)=>await CallAsync<AccountItem[]>("AUTH_ACCOUNTS",new{},id,ct);
     public async Task ProvisionAccountAsync(ProvisionAccountRequest request,CancellationToken ct=default)=>_ = await CallAsync<int>("AUTH_PROVISION",request,request.SessionId,ct);
     public async Task SetReaderAccountStatusAsync(ReaderAccountStatusRequest request,CancellationToken ct=default)=>_ = await CallAsync<JsonElement>("AUTH_READER_STATUS",request,request.SessionId,ct);
+    public async Task ChangePasswordAsync(string sessionId,string currentPassword,string newPassword,CancellationToken ct=default)=>_ = await CallAsync<JsonElement>("AUTH_CHANGE_PASSWORD",new ChangePasswordRequest(sessionId,currentPassword,newPassword),sessionId,ct);
     public async Task LogoutAsync(string id)=>_ = await CallAsync<JsonElement>("AUTH_LOGOUT",new{},id,CancellationToken.None);
 }

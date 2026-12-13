@@ -15,3 +15,9 @@ hình/tài khoản giả nằm trong `.tooling/`, Git bỏ qua; không dùng l�
 
 Không sửa cấu hình/DB thật; tiến trình fixture dừng trong finally. Chưa bao gồm
 thao tác UI đầy đủ hoặc nhiều máy LAN.
+
+DG-01 kiểm thêm ngày sinh Excel/CSV (cả lịch Excel 1904), tự cấp tài khoản sinh viên, đăng nhập bằng MSSV/ngày sinh ddMMyyyy, giữ tài khoản khi nhập lại và tạo 500 tài khoản qua TCP. Bộ kiểm CSDL trong cong_cu/kiem_tra_server_bootstrap còn xác nhận rollback và bảo toàn mật khẩu/trạng thái khóa.
+
+HT-03 kiểm lưu lịch lễ/Tết qua TCP: phân quyền, dữ liệu ngày, phiên bản đồng thời, lưu/xác nhận, áp dụng ngay vào phạt thực tế, giữ phiếu cũ, ghi nhật ký, lỗi CSDL không đổi lịch, bảo toàn các cấu hình khác và khởi động lại server. Toàn bộ dùng bản sao cấu hình trong fixture; không điền lịch giả vào cấu hình thật.
+
+Kiểm tương tác WinForms riêng: `dotnet run --project cong_cu/kiem_tra_ui -c Release -- --holidays`. Kết quả và ảnh giả lập nằm trong `.tooling/holiday-calendar-20261210/ui`.

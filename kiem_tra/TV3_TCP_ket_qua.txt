@@ -80,6 +80,23 @@ PASS unavailable copy blocks entire batch
 PASS failed batch leaves earlier copy available
 PASS atomic borrow
 PASS staff has 3 titles / 15 days
+PASS lookup DO_AN copy exposes titleType
+PASS DO_AN titleType returned by TV3_COPY_LOOKUP
+PASS DO_AN project cannot be borrowed to take home
+PASS DO_AN excluded from reservation title lookup
+PASS reservation title lookup filters out DO_AN
+PASS DO_AN project cannot be reserved for home loan
+PASS study borrow rejects below 4 months
+PASS study borrow rejects above 5 months
+PASS normal borrow rejects semesterMonths
+PASS study borrow 4 months
+PASS study borrow 4 months sets end of 4-month day
+PASS study borrow 5 months
+PASS study borrow 5 months sets end of 5-month day
+PASS study borrow receipt
+PASS study receipt shows semester purpose
+PASS study borrow history
+PASS history preserves study/research purpose and note
 PASS TV3_READER_LOOKUP
 PASS reader lookup shows active loan count
 PASS TV3_COPY_LOOKUP
@@ -96,6 +113,53 @@ PASS renew requires physical confirmation no other request
 PASS renew chooses explicit new due date
 PASS renew persisted selected date and count
 PASS renew cannot shorten due date
+PASS normal renew rejects exceeding +10 days per renewal
+PASS unlimited normal renewal #2
+PASS renewal count incremented to 2
+PASS unlimited normal renewal #3
+PASS renewal count incremented to 3
+PASS unlimited normal renewal #4
+PASS renewal count incremented to 4
+PASS study renew rejects >5 months
+PASS study renew accepts +5 months
+PASS study renew persisted +5 month due date
+PASS cannot reserve while available copy exists
+PASS atomic borrow
+PASS reserve title lookup finds out-of-stock title
+PASS lookup reports 0 available and 1 on-loan
+PASS create study reservation when no copy available
+PASS reservation queued at position 1
+PASS duplicate title reservation rejected
+PASS second reader joins queue #2
+PASS second reader queued at position 2
+PASS TV3_RENEW_LIST
+PASS renew list marks reserved book non-renewable
+PASS reserved book blocks renewal even with confirmation
+PASS cancel queued reservation #2
+PASS return BINH_THUONG
+PASS return promotes first waiting reservation to ready
+PASS other reader cannot borrow held copy
+PASS reserving reader borrows returned copy
+PASS claimed reserved book receives 5-month study due date
+PASS completed reservation visible with flag=True
+PASS reservation transitions to DA_MUON after checkout
+PASS atomic borrow
+PASS reserve under normal borrow purpose
+PASS normal reservation queued with DT code
+PASS print reservation slip
+PASS reservation slip shows DT code
+PASS cannot confirm reservation loan before book is returned
+PASS atomic borrow
+PASS reservation consumes 1 quota slot in student max limit
+PASS return BINH_THUONG
+PASS fixture clock 2026-11-28T09:00:00+07:00
+PASS confirm returned reservation into official loan
+PASS confirmed reservation starts 10-day due date from return/pickup date
+PASS print confirmed loan slip
+PASS confirmed loan prints official PM slip
+PASS fixture clock 2026-11-26T09:00:00+07:00
+PASS return BINH_THUONG
+PASS return BINH_THUONG
 PASS return BINH_THUONG
 PASS final return closes loan
 PASS atomic borrow
@@ -140,9 +204,9 @@ PASS atomic borrow
 PASS return MAT
 PASS TV3_VIOLATION_CANDIDATES
 PASS unknown price stays unknown instead of default 100000
-PASS only manager may assess missing cover price
+PASS missing cover price requires positive equivalent price
 PASS create violation MAT_SACH
-PASS manager equivalent-price compensation
+PASS librarian establishes equivalent-price lost book compensation
 PASS atomic borrow
 PASS return MAT
 PASS create violation MAT_SACH
@@ -152,15 +216,16 @@ PASS mixed-reader collection is atomic
 PASS atomic borrow
 PASS return HU_HONG
 PASS TV3_VIOLATION_CANDIDATES
-PASS page repair cost needs manager decision
+PASS zero page repair cost rejected
 PASS create violation HONG_TRANG
-PASS damage uses actual assessed page repair cost
+PASS librarian creates damaged-page fine ticket
 PASS return BINH_THUONG
 PASS create violation QUA_HAN
 PASS staff overdue produces notice without monetary fine
 PASS TV3_RECEIPT
 PASS unit notice printable
 PASS reading-room entry with card/key handover
+PASS reading room reminder reflects unlimited on-site reading
 PASS locker key cannot be assigned twice
 PASS physical handover confirmation required
 PASS wrong returned locker key rejected
@@ -174,6 +239,10 @@ PASS reader cannot impersonate another reader in feedback
 PASS TV3_FEEDBACK_LIST
 PASS reader feedback listing scoped to self
 PASS reader cannot process feedback
+PASS manager cannot submit feedback
+PASS manager cannot process feedback
+PASS manager can view feedback list
+PASS manager feedback list includes reader feedback
 PASS staff processes feedback
 PASS TV3_FEEDBACK_LIST
 PASS reply preserved in audit without extra schema columns

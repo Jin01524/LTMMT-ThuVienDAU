@@ -1,0 +1,78 @@
+LÀM MỚI MÀN HÌNH LÀM VIỆC VÀ SAO CHÉP THÔNG TIN ĐỘC GIẢ – 10/12/2026
+
+1. Cách sử dụng
+
+A. Nút làm mới dùng chung (mọi cửa sổ làm việc)
+- Bấm biểu tượng mũi tên vòng tròn đỏ trên thanh tiêu đề (AccessibleName: Làm mới,
+  tooltip: Làm mới dữ liệu (F5)) hoặc nhấn phím F5.
+- Nút dùng lại hàm tải dữ liệu hiện có của từng module và giữ nguyên bộ lọc đang nhập
+  (từ khóa tìm độc giả, tìm DDC/tài liệu, tra lịch sử, chọn đợt kiểm kê...).
+- Riêng màn hình Nhập danh sách trường (DG-01) chỉ chạy lại bước kiểm tra/xem trước
+  nếu đã chọn tệp, tuyệt đối không tự xác nhận nhập dữ liệu.
+- Với màn hình có nội dung soạn dở (phiếu mượn/trả, gia hạn, tính vi phạm, chọn khoản thu,
+  DDC, MARC21, đồ án/luận văn, lịch lễ/Tết), chương trình hỏi xác nhận trước khi bỏ thay đổi;
+  chọn Không sẽ giữ nguyên dữ liệu đang soạn.
+- Khi đang có thao tác chạy dở, nút bị khóa tạm thời và phím F5 không gửi yêu cầu lặp.
+
+B. Sao chép nhanh thông tin độc giả (Hồ sơ độc giả · DG-02)
+- Nháy đúp vào một ô: sao chép đúng giá trị ô đang hiển thị (giữ nguyên số 0 đầu của mã trường
+  và tiếng Việt có dấu).
+- Nhấp chuột phải vào một dòng: chọn dòng/ô tại vị trí bấm và mở menu ngữ cảnh gồm:
+  Sao chép ô, Sao chép mã trường, Sao chép họ tên, Sao chép thông tin độc giả (toàn dòng theo
+  các cột đang hiển thị và thứ tự hiển thị hiện tại).
+- Phím tắt trên bảng: Ctrl+C sao chép ô hiện tại; Ctrl+Shift+C sao chép cả dòng.
+- Nhấp phải lên hàng tiêu đề hoặc khoảng trắng dưới danh sách sẽ hủy chọn và không mở menu
+  để tránh sao chép nhầm dòng cũ.
+- Khi sao chép thành công, thông báo hiện ở thanh trạng thái dưới cửa sổ; nếu clipboard đang
+  bị ứng dụng khác khóa (ExternalException), chương trình hiện cảnh báo thân thiện.
+
+2. Kết quả kiểm thử
+
+Build Release:
+- dotnet build ThuVienDAU.sln -c Release --no-restore -> đạt (0 cảnh báo, 0 lỗi).
+
+Kiểm thử tự động trên dữ liệu giả lập và TCP loopback (không kết nối CSDL thật):
+- Bộ --workspace (`cong_cu/kiem_tra_ui`): 76 kiểm tra đạt, gồm:
+  - Header ở 3 kích thước 1366×768, 1120×700 và 1000×650: không chồng chéo tiêu đề/kết nối/đăng xuất,
+    biểu tượng nút làm mới vẽ rõ (230 px đỏ).
+  - Toàn bộ 30 route mở được theo 5 vai trò: có nút dùng chung, đăng ký handler hoặc reload trang tĩnh,
+    chỉ gửi lệnh ĐỌC/xem trước qua TCP, phím F5 hoạt động tương đương nút bấm, giữ quyền menu.
+  - Giữ bộ lọc khi làm mới, chống bấm lặp khi đang tải, chặn làm mới khi trang báo bận (`UseWaitCursor`),
+    chặn F5 lặp trên trang Kiểm tra kết nối khi đang kiểm tra, DG-01 chỉ preview không commit.
+  - Hộp thoại xác nhận Có/Không trên 9 form có dữ liệu nháp (DDC, MARC, Đồ án, Lịch lễ/Tết,
+    Mượn, Trả, Gia hạn, Vi phạm, Thu tiền): chọn Không giữ nguyên dữ liệu, chọn Có tải/đặt lại đúng.
+  - Sao chép độc giả bằng clipboard thật (được sao lưu và khôi phục trong finally): bảng rỗng,
+    ô trống, nháy đúp giữ số 0 đầu, Ctrl+C tiếng Việt Unicode, nhấp phải chuyển đúng dòng,
+    đủ 4 mục menu ngữ cảnh, Ctrl+Shift+C chỉ lấy cột hiển thị theo DisplayIndex,
+    nhấp phải tiêu đề/khoảng trắng dưới bảng hủy menu, và giả lập khóa clipboard (`ExternalException`).
+- Bộ `--roles` (`cong_cu/kiem_tra_ui`): 24 kiểm tra phân quyền menu đạt.
+- Bộ `--holidays` (`cong_cu/kiem_tra_ui`): 8 kiểm tra giao diện lịch lễ/Tết đạt.
+- Bộ `--smoke` (`cong_cu/kiem_tra_ui`): 5 kiểm tra tương tác TCP mượn/DDC/MARC đạt.
+- Bộ `--login` (`cong_cu/kiem_tra_ui`): 3 kiểm tra căn lề đăng nhập đạt.
+- Bộ render WinForms mặc định (`cong_cu/kiem_tra_ui`): dựng đủ control và kiểm bố cục 1366×768, 1280×720, 1024×650.
+- Bộ `kiem_tra_tcp`: 21 kiểm tra giao thức TCP đạt.
+- Bộ `kiem_tra_tv1_client --parse-only`: 7 kiểm tra parser và khóa bảo trì đạt.
+- Bộ `kiem_tra_tv2_client`: 20 kiểm tra client TV2 đạt.
+- Bộ `kiem_tra_tv3_client`: 18 kiểm tra/hình thức kiểm tra dựng control TV3 đạt.
+- Bộ `kiem_tra_server_host`: 16 kiểm tra vòng đời host/cấu hình đạt.
+- Bộ `kiem_tra_server_launcher`: 40 kiểm tra UI launcher đạt.
+
+Bằng chứng ảnh và log:
+- .tooling/workspace-refresh-copy/ui/results.txt
+- .tooling/workspace-refresh-copy/ui/header-1366x768.png
+- .tooling/workspace-refresh-copy/ui/header-1120x700.png
+- .tooling/workspace-refresh-copy/ui/header-1000x650.png
+- .tooling/workspace-refresh-copy/ui/readers-with-rows.png
+
+Lưu ý phạm vi:
+- Toàn bộ kiểm tra trên chạy trên loopback TCP giả lập với dữ liệu giả, chưa thay thế
+  nghiệm thu thao tác trực tiếp trên mạng LAN nhiều máy hoặc trên CSDL thư viện thật.
+
+3. Bản chạy đã cập nhật
+
+Client (đã cập nhật đầy đủ nút làm mới và sao chép độc giả):
+- artifacts/client-cap-nhat/win-x64/ThuVienDAU.exe
+
+Lưu ý: Tiến trình server launcher đang chạy (`ThuVienDAU.ServerLauncher.exe` tại
+`artifacts/server-khoi-chay/ban-cap-nhat/win-x64/`) không bị đóng hay ghi đè;
+chưa commit/push Git trong phiên làm việc này.

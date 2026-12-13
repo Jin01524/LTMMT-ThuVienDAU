@@ -47,9 +47,15 @@ public sealed partial class CirculationService(ICatalogSessionResolver sessions,
         var rows = await s.Rows("SELECT IdDocGia FROM ChiTietPhieuMuon WHERE IdChiTietMuon=@id", ct, ("id", id));
         return rows.Count == 1 ? Id(rows[0], "IdDocGia") : throw new InvalidOperationException("Khoản mượn không tồn tại.");
     }
-    private async Task CheckReader(CatalogStore s, Dictionary<string, object?> reader, bool renewing, CancellationToken ct)
+    private async Task CheckReader(CatalogStore s, Dictionary<string, object?> reader, bool renewing, CancellationToken ct, int fulfillingReservations = 0)
     {
-        if (reader["TrangThaiHoSo"]?.ToString() != "HOAT_DONG" || !Convert.ToBoolean(reader["DuocMuon"])) throw new InvalidOperationException("Hồ sơ hoặc quyền mượn đang bị khóa; liên hệ Quản lý thư viện.");
+        if (reader["TrangThaiHoSo"]?.ToString() != "HOAT_DONG" || !Convert.ToBoolean(reader["DuocMuon"]))
+        {
+            var blockedUntil = reader["KhoaDen"] is null or DBNull ? (DateTime?)null : Convert.ToDateTime(reader["KhoaDen"]);
+            throw new InvalidOperationException(blockedUntil is DateTime until
+                ? $"Hồ sơ đang bị đình chỉ/khóa quyền mượn đến hết {until:dd/MM/yyyy}; liên hệ Thủ thư."
+                : "Hồ sơ hoặc quyền mượn đang bị khóa; liên hệ Thủ thư.");
+        }
         int id = Id(reader, "IdDocGia");
         var debt = await s.Rows("SELECT IdViPham FROM ViPham WHERE IdDocGia=@id AND TrangThai='CHUA_XU_LY' AND SoTien>0 LIMIT 1", ct, ("id", id));
         if (debt.Count > 0) throw new InvalidOperationException("Cần thanh toán khoản phạt/bồi thường chưa xử lý.");
@@ -64,15 +70,24 @@ public sealed partial class CirculationService(ICatalogSessionResolver sessions,
             """, ct, ("id", id), ("student", reader["LoaiDocGia"]?.ToString() == "SINH_VIEN"));
         if (pending.Count > 0) throw new InvalidOperationException("Có sách mất/hỏng hoặc trả trễ đang chờ lập và xử lý vi phạm.");
         var active = await s.Rows("SELECT IdDauTaiLieu FROM ChiTietPhieuMuon WHERE IdDocGia=@id AND TrangThai='DANG_MUON'", ct, ("id", id));
-        int max = reader["LoaiDocGia"]?.ToString() == "SINH_VIEN" ? 2 : 3;
-        if (active.Count > max || !renewing && active.Count == max) throw new InvalidOperationException("Đã đạt/vượt hạn mức mượn.");
+        int activeReservations = fulfillingReservations < 0
+            ? 0
+            : Math.Max(0, (await LoadReservationsAsync(s, readerId: id, activeOnly: true, ct: ct)).Count - fulfillingReservations);
+        int totalUsed = active.Count + activeReservations;
+        int max = reader["LoaiDocGia"]?.ToString() == "SINH_VIEN" ? Rules.StudentMaxBooks : Rules.StaffMaxBooks;
+        if (totalUsed > max || !renewing && totalUsed == max) throw new InvalidOperationException("Đã đạt/vượt hạn mức mượn (đang mượn và đặt trước).");
     }
     public async Task<TcpResponse> HandleAsync(TcpRequest request, CancellationToken ct)
     {
         try
         {
+            // One configuration snapshot per request, refreshed on the next request after a save.
+            if (rules is null)
+                return await new CirculationService(sessions, clock, CirculationRules.Load(), options).HandleAsync(request, ct);
             if (request.Version != 1 || string.IsNullOrWhiteSpace(request.RequestId) || request.RequestId.Length > 64) throw new ArgumentException("Phiên bản/mã yêu cầu không hợp lệ.");
-            int actor = sessions.Resolve(request.SessionToken) ?? throw new UnauthorizedAccessException("Cần đăng nhập; phiên đã hết hạn hoặc đã đăng xuất.");
+            if (string.IsNullOrWhiteSpace(request.SessionToken))
+                throw new UnauthorizedAccessException("Cần đăng nhập tài khoản trước khi sử dụng chức năng phục vụ bạn đọc.");
+            int actor = sessions.Resolve(request.SessionToken) ?? throw new UnauthorizedAccessException("Cần đăng nhập lại; phiên làm việc đã hết hạn hoặc máy chủ vừa khởi động lại.");
             await using var db = await new MySqlConnectionFactory(options ?? DatabaseOptions.Load()).OpenAsync(ct);
             await using var tx = await db.BeginTransactionAsync(ct);
             var s = new CatalogStore(db, tx);
@@ -86,10 +101,16 @@ public sealed partial class CirculationService(ICatalogSessionResolver sessions,
             bool feedback = request.Command is "TV3_FEEDBACK_SUBMIT" or "TV3_FEEDBACK_LIST";
             if (!staff && !(feedback && role == "DOC_GIA")) throw new UnauthorizedAccessException("Không có quyền sử dụng chức năng này.");
             if (request.Command == "TV3_VIOLATION_VOID" && role != "QUAN_LY_THU_VIEN") throw new UnauthorizedAccessException("Chỉ Quản lý thư viện được hủy hiệu lực phiếu phạt.");
+            if (role == "QUAN_LY_THU_VIEN" && request.Command is "TV3_FEEDBACK_SUBMIT" or "TV3_FEEDBACK_PROCESS") throw new UnauthorizedAccessException("Quản lý thư viện chỉ xem danh sách phản hồi.");
             object result = request.Command switch
             {
                 "TV3_READER_LOOKUP" => await LookupReader(s, Read<CirculationQuery>(request).Keyword, ct),
                 "TV3_COPY_LOOKUP" => await LookupCopy(s, Read<CirculationQuery>(request).Keyword, ct),
+                "TV3_RESERVE_TITLE_LOOKUP" => await LookupReservationTitlesAsync(s, Read<CirculationQuery>(request).Keyword, ct),
+                "TV3_RESERVE_LIST" => await ListReservationsAsync(s, Read<CirculationQuery>(request), ct),
+                "TV3_RESERVE_CREATE" => await CreateReservationAsync(s, Read<ReserveStudyCommand>(request), actor, ct),
+                "TV3_RESERVE_CONFIRM_LOAN" => await ConfirmReservationLoanAsync(s, Read<ConfirmReservationLoanCommand>(request), actor, ct),
+                "TV3_RESERVE_CANCEL" => await CancelReservationAsync(s, Read<CancelReservationCommand>(request), actor, ct),
                 "TV3_BORROW" => await Borrow(s, Read<BorrowCommand>(request), actor, ct),
                 "TV3_RETURN_LOOKUP" => await ReturnLookup(s, Read<CirculationQuery>(request).Keyword, ct),
                 "TV3_RETURN" => await Return(s, Read<ReturnCommand>(request), actor, ct),
@@ -97,7 +118,7 @@ public sealed partial class CirculationService(ICatalogSessionResolver sessions,
                 "TV3_RENEW" => await Renew(s, Read<RenewCommand>(request), actor, ct),
                 "TV3_HISTORY" => await History(s, Read<LoanHistoryFilter>(request), ct),
                 "TV3_VIOLATION_CANDIDATES" => await Candidates(s, Read<CirculationQuery>(request).Keyword, ct),
-                "TV3_VIOLATION_CREATE" => await CreateViolation(s, Read<CreateViolationInput>(request), actor, role, ct),
+                "TV3_VIOLATION_CREATE" => await CreateViolation(s, Read<CreateViolationInput>(request), actor, ct),
                 "TV3_UNPAID" => await Unpaid(s, Read<CirculationQuery>(request).Keyword, ct),
                 "TV3_COLLECT" => await Collect(s, Read<CollectFineRequest>(request), actor, accounts[0]["TenDangNhap"]!.ToString()!, ct),
                 "TV3_VIOLATION_LIST" => await Violations(s, Read<CirculationQuery>(request), ct),
@@ -109,7 +130,7 @@ public sealed partial class CirculationService(ICatalogSessionResolver sessions,
                 "TV3_FEEDBACK_PROCESS" => await ProcessFeedback(s, Read<ProcessFeedbackRequest>(request), actor, ct),
                 "TV3_STATISTICS" => await Statistics(s, Read<StatisticsQuery>(request), accounts[0]["TenDangNhap"]!.ToString()!, role, ct),
                 "TV3_RECEIPT" => await Receipt(s, Read<ReceiptQuery>(request), ct),
-                _ => throw new ArgumentException("Lệnh TV3 không hợp lệ.")
+                _ => throw new ArgumentException("Yêu cầu phục vụ bạn đọc không hợp lệ.")
             };
             await tx.CommitAsync(ct);
             return new(1, request.RequestId, true, JsonSerializer.SerializeToElement(result, TcpProtocol.Json));

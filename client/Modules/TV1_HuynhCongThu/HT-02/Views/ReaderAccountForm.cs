@@ -8,12 +8,16 @@ public sealed partial class ReaderAccountForm : StyledForm
     private readonly AuthenticationService authenticationService;
     private readonly SessionContext sessionContext;
     private readonly DataGridView grid = new();
+    private readonly TextBox reasonBox = new() { Left = 340, Top = 16, Width = 520, Height = 32, PlaceholderText = "Nhập lý do bắt buộc" };
+    private readonly UiGridPager pager;
 
     public ReaderAccountForm(AuthenticationService authenticationService, SessionContext sessionContext)
     {
         this.authenticationService = authenticationService;
         this.sessionContext = sessionContext;
+        pager = UiGridPager.Attach(grid);
         InitializeUi();
+        ConfigureRefresh(LoadAsync);
     }
 
     private void InitializeUi()
@@ -32,7 +36,6 @@ public sealed partial class ReaderAccountForm : StyledForm
         var toolbar = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.FromArgb(245, 247, 250) };
         var lockButton = new Button { Text = "Khóa tài khoản", Left = 16, Top = 13, Width = 150, Height = 38 };
         var unlockButton = new Button { Text = "Mở tài khoản", Left = 174, Top = 13, Width = 150, Height = 38 };
-        var reasonBox = new TextBox { Left = 340, Top = 16, Width = 520, Height = 32, PlaceholderText = "Nhập lý do bắt buộc" };
         lockButton.Click += async (_, _) => await ChangeStatusAsync(reasonBox.Text, false);
         unlockButton.Click += async (_, _) => await ChangeStatusAsync(reasonBox.Text, true);
         toolbar.Controls.AddRange([lockButton, unlockButton, reasonBox]);
@@ -48,7 +51,7 @@ public sealed partial class ReaderAccountForm : StyledForm
         try
         {
             var accounts = await authenticationService.GetReaderAccountsAsync(sessionContext.Current.SessionId);
-            grid.DataSource = accounts.ToList();
+            pager.SetItems(accounts, resetPage: false);
         }
         catch (Exception exception)
         {
@@ -63,6 +66,11 @@ public sealed partial class ReaderAccountForm : StyledForm
             UiDialog.Show(this, "Chọn tài khoản độc giả cần thay đổi.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
+        if (sessionContext.Current.Role != "QUAN_TRI")
+        {
+            UiDialog.Show(this, "Tài khoản Biên mục chỉ có quyền xem thông tin, không có quyền khóa/mở đăng nhập.", "Không đủ quyền", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
         if (string.IsNullOrWhiteSpace(reason))
         {
             UiDialog.Show(this, "Bắt buộc nhập lý do.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -73,7 +81,9 @@ public sealed partial class ReaderAccountForm : StyledForm
         {
             await authenticationService.SetReaderAccountStatusAsync(
                 new ReaderAccountStatusRequest(sessionContext.Current.SessionId, account.AccountId, isActive, reason));
+            reasonBox.Clear();
             await LoadAsync();
+            UiDialog.Show(this, isActive ? "Đã mở khóa tài khoản độc giả." : "Đã khóa tài khoản độc giả.", "Tài khoản độc giả", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception exception)
         {

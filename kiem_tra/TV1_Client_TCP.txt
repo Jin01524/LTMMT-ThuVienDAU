@@ -1,10 +1,32 @@
 25/11/2026 - actual client services, isolated fixture only
+PASS DG-01 CSV parser maps DOB and preserves identifier zeros
+PASS DG-01 XLSX parser decodes numeric DOB and honors zero-padded numeric codes
+PASS DG-01 XLSX supports 1904 date system
+PASS DG-01 derives student cohort K23 from 2351220274 without KhoaHoc column
+PASS DG-01 sample XLSX derives K23 and K24 from student IDs without KhoaHoc column
+PASS DG-01 rejects legacy import file that still uses obsolete Khoa học column
+PASS restore maintenance waits for active operations to drain
+PASS new operations are blocked while restore maintenance is pending
+PASS restore holds the maintenance gate until completion
+PASS queued operations resume after maintenance completes
 PASS actual client reader search over TCP
+PASS DG-01 preview separates valid and invalid rows
+PASS DG-01 commits valid rows only and returns rejected rows
+PASS DG-01 automatically creates one student login
+PASS DG-01 imported student logs in with code and ddMMyyyy password over TCP
+PASS DG-01 normalizes school code and preserves borrowing permission
+PASS DG-01 reimport keeps existing account instead of duplicating it
+PASS DG-01 reimport without DOB preserves original password
+PASS DG-01 synchronizes inactive status without changing borrow permission
+PASS DG-01 import requires manager role
+PASS DG-01 import writes audit summary
 PASS actual client configuration over TCP
-PASS actual client reader report over TCP
+PASS actual client manager saves holiday calendar over TCP
+PASS actual client reader report includes imported fixture reader
 PASS actual client audit over TCP
-PASS actual client locks borrow permission as manager
-PASS actual client unlocks borrow permission as manager
+PASS actual client rejects borrow permission lock from manager
+PASS actual client locks borrow permission as librarian
+PASS actual client unlocks borrow permission as librarian
 PASS real login session opens TV2 without manual demo token
 PASS real login creates TV2 title through shared actor/session
 PASS real login opens new MARC21 module
@@ -12,5 +34,7 @@ PASS real login opens new project/PDF metadata module
 PASS real login opens new stocktake module
 PASS real login opens new disposal module
 PASS real login opens new stock report module
-PASS actual client cataloger login lock/unlock remains separate from borrowing
+PASS cataloger is view-only and cannot lock/unlock reader login
+PASS admin login lock/unlock remains separate from borrowing
 PASS logout revokes actual client directory access
+PASS DG-01 creates 500 student accounts over TCP within import timeout

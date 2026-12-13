@@ -20,12 +20,13 @@ public sealed class AuthenticationController(AuthenticationService service)
                 case "AUTH_READER_ACCOUNTS":result=await service.GetReaderAccountsAsync(token,ct);break;
                 case "AUTH_PROVISION":result=await service.ProvisionAccountAsync(Body<ProvisionAccountRequest>(request) with { SessionId=token },ct);break;
                 case "AUTH_READER_STATUS":await service.SetReaderAccountStatusAsync(Body<ReaderAccountStatusRequest>(request) with { SessionId=token },ct);result=new { updated=true };break;
+                case "AUTH_CHANGE_PASSWORD":await service.ChangePasswordAsync(Body<ChangePasswordRequest>(request) with { SessionId=token },ct);result=new { changed=true };break;
                 default:throw new ArgumentException("Lệnh đăng nhập không được hỗ trợ.");
             }
             return TV1Controller.Success(request,result);
         }
         catch(UnauthorizedAccessException ex){return new(1,request.RequestId,false,Error:ex.Message);}
-        catch(MySqlException ex){return new(1,request.RequestId,false,Error:ex.Number==1062?"Tên đăng nhập hoặc hồ sơ đã có tài khoản.":ex.Number==1452?"Hồ sơ độc giả không tồn tại.":ex.Number==1644?"CSDL từ chối thao tác: "+ex.Message:"Không truy cập được MySQL. Kiểm tra cấu hình server.",ErrorNumber:ex.Number);}
+        catch(MySqlException ex){return new(1,request.RequestId,false,Error:ex.Number==1062?"Tên đăng nhập hoặc hồ sơ đã có tài khoản.":ex.Number==1452?"Hồ sơ độc giả không tồn tại.":ex.Number==3819?"Dữ liệu tài khoản không thỏa ràng buộc CSDL. Khởi động lại server để cập nhật cấu trúc tài khoản cũ; nếu vẫn lỗi, kiểm tra vai trò và hồ sơ đã chọn.":ex.Number==1644?"CSDL từ chối thao tác: "+ex.Message:"Không truy cập được MySQL. Kiểm tra cấu hình server.",ErrorNumber:ex.Number);}
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or IOException or JsonException){return new(1,request.RequestId,false,Error:ex is JsonException?"Dữ liệu đăng nhập không hợp lệ.":ex.Message);}
     }
     private static T Body<T>(TcpRequest r) where T:class => r.Payload?.Deserialize<T>(TcpProtocol.Json)??throw new ArgumentException("Thiếu dữ liệu yêu cầu.");

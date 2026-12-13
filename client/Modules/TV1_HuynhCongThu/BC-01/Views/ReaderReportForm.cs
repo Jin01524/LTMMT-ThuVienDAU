@@ -9,26 +9,112 @@ public sealed partial class ReaderReportForm : StyledForm
     private readonly ReaderReportClientService service;
     private readonly SessionContext sessionContext;
     private readonly ComboBox typeBox = new();
-    private readonly TextBox facultyBox = new();
-    private readonly TextBox majorBox = new();
+    private readonly TextBox facultyBox = new() { PlaceholderText = "Tất cả khoa" };
+    private readonly TextBox majorBox = new() { PlaceholderText = "Tất cả ngành" };
+    private readonly ContextMenuStrip facultyMenu = new() { ShowImageMargin = false };
+    private readonly ContextMenuStrip majorMenu = new() { ShowImageMargin = false };
+    private ReaderFormOptions? cachedOptions;
+    private int? selectedFacultyId;
     private readonly DateTimePicker fromPicker = new();
     private readonly DateTimePicker toPicker = new();
     private readonly Label summaryLabel = new();
     private readonly DataGridView groupsGrid = CreateGrid();
     private readonly DataGridView readersGrid = CreateGrid();
     private readonly DataGridView activityGrid = CreateGrid();
+    private readonly UiGridPager groupsPager;
+    private readonly UiGridPager readersPager;
+    private readonly UiGridPager activityPager;
     private ReaderReportResult? currentReport;
 
     public ReaderReportForm(ReaderReportClientService service, SessionContext sessionContext)
     {
         this.service = service;
         this.sessionContext = sessionContext;
+        groupsPager = UiGridPager.Attach(groupsGrid);
+        readersPager = UiGridPager.Attach(readersGrid);
+        activityPager = UiGridPager.Attach(activityGrid);
         InitializeUi();
+        Ui.MakeDropdown(facultyBox, OpenFacultyMenuAsync);
+        Ui.MakeDropdown(majorBox, OpenMajorMenuAsync);
+        ConfigureRefresh(LoadReportAsync);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { facultyMenu.Dispose(); majorMenu.Dispose(); }
+        base.Dispose(disposing);
+    }
+
+    private async Task<ReaderFormOptions?> EnsureOptionsAsync()
+    {
+        if (cachedOptions is not null || sessionContext.Current is null) return cachedOptions;
+        try { cachedOptions = await service.GetFormOptionsAsync(sessionContext.Current.SessionId); }
+        catch (Exception exception)
+        {
+            UiDialog.Show(this, exception.Message, "Báo cáo độc giả", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        return cachedOptions;
+    }
+
+    private async Task OpenFacultyMenuAsync()
+    {
+        majorMenu.Close();
+        if (facultyMenu.Visible) { facultyMenu.Close(); return; }
+        var opts = await EnsureOptionsAsync();
+        if (opts is null || IsDisposed) return;
+        facultyMenu.Items.Clear();
+        var all = new ToolStripMenuItem("(Tất cả khoa)") { Checked = string.IsNullOrWhiteSpace(facultyBox.Text) };
+        all.Click += (_, _) => { selectedFacultyId = null; facultyBox.Text = ""; majorBox.Text = ""; };
+        facultyMenu.Items.Add(all);
+        if (opts.Faculties.Count > 0) facultyMenu.Items.Add(new ToolStripSeparator());
+        foreach (var f in opts.Faculties)
+        {
+            var picked = f;
+            var item = new ToolStripMenuItem($"{picked.Name} ({picked.Code})")
+            {
+                Checked = string.Equals(facultyBox.Text.Trim(), picked.Name, StringComparison.OrdinalIgnoreCase)
+            };
+            item.Click += (_, _) =>
+            {
+                if (selectedFacultyId != picked.FacultyId) majorBox.Text = "";
+                selectedFacultyId = picked.FacultyId;
+                facultyBox.Text = picked.Name;
+            };
+            facultyMenu.Items.Add(item);
+        }
+        Ui.ShowDropdownMenu(facultyBox, facultyMenu);
+    }
+
+    private async Task OpenMajorMenuAsync()
+    {
+        facultyMenu.Close();
+        if (majorMenu.Visible) { majorMenu.Close(); return; }
+        var opts = await EnsureOptionsAsync();
+        if (opts is null || IsDisposed) return;
+        majorMenu.Items.Clear();
+        var all = new ToolStripMenuItem("(Tất cả ngành)") { Checked = string.IsNullOrWhiteSpace(majorBox.Text) };
+        all.Click += (_, _) => majorBox.Text = "";
+        majorMenu.Items.Add(all);
+        var majors = selectedFacultyId.HasValue
+            ? opts.Majors.Where(m => m.FacultyId == selectedFacultyId.Value).ToArray()
+            : opts.Majors.ToArray();
+        if (majors.Length > 0) majorMenu.Items.Add(new ToolStripSeparator());
+        foreach (var m in majors)
+        {
+            var picked = m;
+            var item = new ToolStripMenuItem($"{picked.Code} · {picked.Name}")
+            {
+                Checked = string.Equals(majorBox.Text.Trim(), picked.Name, StringComparison.OrdinalIgnoreCase)
+            };
+            item.Click += (_, _) => majorBox.Text = picked.Name;
+            majorMenu.Items.Add(item);
+        }
+        Ui.ShowDropdownMenu(majorBox, majorMenu);
     }
 
     private void InitializeUi()
     {
-        Text = "BC-01 Thống kê độc giả và nhật ký";
+        Text = "Thống kê độc giả và nhật ký";
         StartPosition = FormStartPosition.CenterParent;
         MinimumSize = new Size(920, 600);
         ClientSize = new Size(1180, 760);
@@ -38,9 +124,9 @@ public sealed partial class ReaderReportForm : StyledForm
         typeBox.Items.AddRange(["Tất cả loại", "SINH_VIEN", "CAN_BO", "GIANG_VIEN", "TRO_GIANG", "CNV"]);
         typeBox.SelectedIndex = 0;
         facultyBox.Width = 180;
-        facultyBox.PlaceholderText = "Tên khoa chính xác";
+        facultyBox.PlaceholderText = "Tất cả khoa";
         majorBox.Width = 180;
-        majorBox.PlaceholderText = "Tên ngành chính xác";
+        majorBox.PlaceholderText = "Tất cả ngành";
         fromPicker.Format = DateTimePickerFormat.Short;
         toPicker.Format = DateTimePickerFormat.Short;
         fromPicker.Value = DateTime.Today.AddDays(-30);
@@ -87,9 +173,9 @@ public sealed partial class ReaderReportForm : StyledForm
             summaryLabel.Text = $"Tổng {currentReport.TotalReaders}; hồ sơ hoạt động {currentReport.ActiveProfiles}; " +
                 $"đang có quyền mượn {currentReport.BorrowEnabled}. Kỳ ngày lọc áp dụng cho nhật ký hồ sơ.";
             var groups = currentReport.ByType.Concat(currentReport.ByFaculty).Concat(currentReport.ByMajor).ToList();
-            groupsGrid.DataSource = groups;
-            readersGrid.DataSource = currentReport.Readers.ToList();
-            activityGrid.DataSource = currentReport.Activity.ToList();
+            groupsPager.SetItems(groups, resetPage: false);
+            readersPager.SetItems(currentReport.Readers, resetPage: false);
+            activityPager.SetItems(currentReport.Activity, resetPage: false);
             if (currentReport.ReaderListTruncated)
             {
                 UiDialog.Show(this, "Danh sách vượt quá 5.000 hồ sơ; hãy thu hẹp bộ lọc trước khi xuất.",
@@ -98,7 +184,7 @@ public sealed partial class ReaderReportForm : StyledForm
         }
         catch (Exception exception)
         {
-            UiDialog.Show(this, exception.Message, "BC-01", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiDialog.Show(this, exception.Message, "Báo cáo độc giả", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 

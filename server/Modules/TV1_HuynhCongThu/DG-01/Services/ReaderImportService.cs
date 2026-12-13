@@ -75,7 +75,8 @@ public sealed class ReaderImportService(DatabaseOptions options, AuthenticationS
                 {
                     prepared[index] = await ValidateRowAsync(connection, (MySqlTransaction)transaction, row, ct);
                     var action = prepared[index]!.ExistingId is null ? "THÊM_MỚI" : "CẬP_NHẬT";
-                    results[index] = new(lineNumber, prepared[index]!.Code, action, null);
+                    var accountAction = prepared[index]!.Type != "SINH_VIEN" ? "KHÔNG ÁP DỤNG" : prepared[index]!.NeedsStudentAccount ? (commit ? "ĐÃ TẠO" : "SẼ TẠO") : "GIỮ NGUYÊN";
+                    results[index] = new(lineNumber, prepared[index]!.Code, action, null, accountAction);
                 }
                 catch (ArgumentException exception)
                 {
@@ -91,13 +92,26 @@ public sealed class ReaderImportService(DatabaseOptions options, AuthenticationS
             if (commit)
             {
                 foreach (var row in validRows)
-                    await SaveRowAsync(connection, (MySqlTransaction)transaction, row!, ct);
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var readerId = await SaveRowAsync(connection, (MySqlTransaction)transaction, row!, ct);
+                    if (row!.NeedsStudentAccount)
+                    {
+                        var hash = AuthenticationService.HashPassword(row.InitialPassword!);
+                        ct.ThrowIfCancellationRequested();
+                        using var account = new MySqlCommand("INSERT INTO TaiKhoan(IdDocGia,TenDangNhap,MatKhauDaBam,VaiTro,DangHoatDong) VALUES(@reader,@name,@hash,'DOC_GIA',1)", connection, (MySqlTransaction)transaction);
+                        account.Parameters.AddWithValue("@reader", readerId);
+                        account.Parameters.AddWithValue("@name", row.Code);
+                        account.Parameters.AddWithValue("@hash", hash);
+                        await account.ExecuteNonQueryAsync(ct);
+                    }
+                }
 
                 using var audit = new MySqlCommand(@"
                     INSERT INTO NhatKy(IdTaiKhoan,HanhDong,BangDuLieu,KhoaBanGhi,ChiTiet)
                     VALUES(@actor,'NHAP_DU_LIEU_DOC_GIA','DocGia',@batchId,
                         JSON_OBJECT('TongDong',@total,'HopLe',@valid,'Loi',@errors,
-                                    'ThemMoi',@created,'CapNhat',@updated))", connection, (MySqlTransaction)transaction);
+                                    'ThemMoi',@created,'CapNhat',@updated,'TaiKhoanDaTao',@accounts))", connection, (MySqlTransaction)transaction);
                 audit.Parameters.AddWithValue("@actor", actor.AccountId);
                 audit.Parameters.AddWithValue("@batchId", request.BatchId);
                 audit.Parameters.AddWithValue("@total", rows.Length);
@@ -105,6 +119,7 @@ public sealed class ReaderImportService(DatabaseOptions options, AuthenticationS
                 audit.Parameters.AddWithValue("@errors", rows.Length - validRows.Length);
                 audit.Parameters.AddWithValue("@created", validRows.Count(row => row!.ExistingId is null));
                 audit.Parameters.AddWithValue("@updated", validRows.Count(row => row!.ExistingId is not null));
+                audit.Parameters.AddWithValue("@accounts", validRows.Count(row => row!.NeedsStudentAccount));
                 await audit.ExecuteNonQueryAsync(ct);
             }
             await transaction.CommitAsync(ct);
@@ -117,7 +132,8 @@ public sealed class ReaderImportService(DatabaseOptions options, AuthenticationS
                 validRows.Count(row => row!.ExistingId is null),
                 validRows.Count(row => row!.ExistingId is not null),
                 commit,
-                results);
+                results,
+                commit ? validRows.Count(row => row!.NeedsStudentAccount) : 0);
         }
         catch
         {
@@ -156,7 +172,9 @@ public sealed class ReaderImportService(DatabaseOptions options, AuthenticationS
             throw new ArgumentException("MaKhoa tối đa 40 ký tự.");
         if (majorCode.Length > 7 || majorCode.Length > 0 && !Regex.IsMatch(majorCode, "^[0-9]{7}$", RegexOptions.CultureInvariant))
             throw new ArgumentException("MaNganh phải gồm đúng 7 chữ số.");
-        var cohort = CleanOptional(row.KhoaHoc, 30, "KhoaHoc");
+        var cohort = type == "SINH_VIEN"
+            ? DeriveCohortFromStudentCode(studentCode) ?? CleanOptional(row.KhoaHoc, 30, "KhoaHoc")
+            : null;
         var sourceStatus = CleanOptional(row.TrangThaiHocTap, 50, "TrangThaiHocTap")!;
         var email = CleanOptional(row.ThuDienTu, 254, "ThuDienTu");
         if (!string.IsNullOrEmpty(email) && (!email.Contains('@') || email.StartsWith('@') || email.EndsWith('@')))
@@ -197,8 +215,31 @@ public sealed class ReaderImportService(DatabaseOptions options, AuthenticationS
                 throw new ArgumentException("Không thể xác nhận quan hệ ngành-khoa khi MaKhoa đang trống.");
         }
 
+        var needsStudentAccount = false;
+        if (type == "SINH_VIEN")
+        {
+            using var account = new MySqlCommand("SELECT IdTaiKhoan FROM TaiKhoan WHERE IdDocGia=@readerId FOR UPDATE", connection, transaction);
+            account.Parameters.AddWithValue("@readerId", (object?)existingId ?? DBNull.Value);
+            needsStudentAccount = await account.ExecuteScalarAsync(ct) is null;
+            if (needsStudentAccount)
+            {
+                account.CommandText = "SELECT IdTaiKhoan FROM TaiKhoan WHERE TenDangNhap=@code FOR UPDATE";
+                account.Parameters.Clear();
+                account.Parameters.AddWithValue("@code", code);
+                if (await account.ExecuteScalarAsync(ct) is not null)
+                    throw new ArgumentException("Mã sinh viên đã được dùng làm tên đăng nhập của tài khoản khác; cần xử lý trước khi nhập.");
+            }
+        }
+        string? initialPassword = null;
+        if (needsStudentAccount)
+        {
+            if (!DateTime.TryParseExact((row.NgaySinh ?? "").Trim(), ["d/M/yyyy", "d-M-yyyy", "yyyy-MM-dd", "ddMMyyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var birthDate)
+                || birthDate.Date > DateTime.Today || birthDate.Year < 1900)
+                throw new ArgumentException("Ngày sinh bắt buộc và phải hợp lệ (dd/MM/yyyy) khi tự cấp tài khoản sinh viên.");
+            initialPassword = birthDate.ToString("ddMMyyyy", CultureInfo.InvariantCulture);
+        }
         return new PreparedRow(code, name, type, fullFaculty, majorCode.Length == 0 ? null : majorCode,
-            cohort, sourceStatus, profileStatus, email, existingId);
+            cohort, sourceStatus, profileStatus, email, existingId, needsStudentAccount, initialPassword);
     }
 
     private static async Task<int?> ResolveFacultyAsync(MySqlConnection connection, MySqlTransaction transaction, string code, CancellationToken ct)
@@ -234,7 +275,7 @@ public sealed class ReaderImportService(DatabaseOptions options, AuthenticationS
         return value is null or DBNull ? throw new KeyNotFoundException("Không tìm thấy ngành đang có trong danh mục.") : Convert.ToInt32(value, CultureInfo.InvariantCulture);
     }
 
-    private static async Task SaveRowAsync(MySqlConnection connection, MySqlTransaction transaction, PreparedRow row, CancellationToken ct)
+    private static async Task<int> SaveRowAsync(MySqlConnection connection, MySqlTransaction transaction, PreparedRow row, CancellationToken ct)
     {
         using var command = new MySqlCommand();
         command.Connection = connection;
@@ -266,6 +307,7 @@ public sealed class ReaderImportService(DatabaseOptions options, AuthenticationS
         command.Parameters.AddWithValue("@email", (object?)row.Email ?? DBNull.Value);
         command.Parameters.AddWithValue("@profileStatus", row.ProfileStatus);
         await command.ExecuteNonQueryAsync(ct);
+        return row.ExistingId ?? checked((int)command.LastInsertedId);
     }
 
     private static string? CleanOptional(string? value, int maxLength, string field)
@@ -274,6 +316,11 @@ public sealed class ReaderImportService(DatabaseOptions options, AuthenticationS
         if (cleaned.Length > maxLength) throw new ArgumentException($"{field} tối đa {maxLength} ký tự.");
         return cleaned.Length == 0 ? null : cleaned;
     }
+
+    private static string? DeriveCohortFromStudentCode(string code)
+        => code.Length >= 2 && code[0] is >= '1' and <= '9' && char.IsDigit(code[1])
+            ? "K" + code[..2]
+            : null;
 
     private static string NormalizeReaderType(string? value)
     {
@@ -321,5 +368,5 @@ public sealed class ReaderImportService(DatabaseOptions options, AuthenticationS
 
     private sealed record PreparedRow(
         string Code, string Name, string Type, int? FacultyId, string? MajorCode,
-        string? Cohort, string SourceStatus, string ProfileStatus, string? Email, int? ExistingId);
+        string? Cohort, string SourceStatus, string ProfileStatus, string? Email, int? ExistingId, bool NeedsStudentAccount, string? InitialPassword);
 }

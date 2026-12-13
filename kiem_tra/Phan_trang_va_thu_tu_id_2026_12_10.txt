@@ -1,0 +1,58 @@
+PHÂN TRANG 5 DÒNG, SẮP XẾP THEO THỨ TỰ ID, TẢI MẶC ĐỊNH VÀ GỌN CHÂN TRANG – 10/12/2026
+
+1. Thay đổi đã triển khai
+
+A. Mặc định tải danh sách và sắp xếp theo thứ tự ID tăng dần
+- Hồ sơ độc giả (DG-02 · ReaderDirectoryForm & ReaderManagementService):
+  - Tự động tải danh sách độc giả khi mở màn hình (không còn trống ban đầu).
+  - Cho phép truy vấn rỗng trên TV1_READER_SEARCH để tải danh sách mặc định; vẫn từ chối truy vấn 1 ký tự theo quy tắc kiểm tra hiện có.
+  - Sắp xếp theo `d.IdDocGia ASC` (nâng giới hạn truy vấn lên 1.000 dòng).
+- Gia hạn tại quầy (LT-03 · RenewForm) và Nhật ký thao tác (HT-03 · SystemAdministrationForm trên route `audit`) và Chọn độc giả (ReaderPicker): tự động tải danh sách mặc định khi mở.
+- Sắp xếp `ORDER BY ... ASC` theo ID trên server cho các bảng danh sách:
+  - Tài khoản độc giả (`t.IdTaiKhoan ASC`), Báo cáo độc giả (`d.IdDocGia ASC`, `n.IdNhatKy ASC`), Nhật ký hệ thống (`n.IdNhatKy ASC`).
+  - Đầu tài liệu (`IdDauTaiLieu ASC`), Bản sách (`b.IdBanTaiLieu ASC`), Vị trí lưu trữ (`IdViTri ASC`), Chọn độc giả TV2 (`IdDocGia ASC`), Kiểm kê (`k.IdKiemKe ASC`, `c.IdChiTietKiemKe`), Thanh lý (`t.IdThanhLy ASC`).
+  - Lịch sử mượn trả (`c.IdChiTietMuon ASC`), Căn cứ vi phạm (`c.IdChiTietMuon ASC`), Hủy vi phạm (`v.IdViPham ASC`), Khoản chưa thu (`v.IdViPham ASC`), Phòng đọc (`l.IdLuotDoc ASC`), Phản hồi (`p.IdPhanHoi ASC`).
+
+B. Phân trang tối đa 5 dòng/trang, bỏ cuộn dọc bảng, nút icon và bỏ các dòng thừa ở sidebar/chân trang
+- Thành phần dùng chung: `client/Presentation/UiGridPager.cs` (`DefaultPageSize = 5`) và 4 icon vector trong `client/Presentation/UiTheme.cs` (`FirstIcon`, `PrevIcon`, `NextIcon`, `LastIcon`).
+- Mỗi bảng danh sách (TV1, TV2, TV3 và các hộp thoại chọn `CatalogPicker`, `ReaderPicker`):
+  - Giới hạn hiển thị tối đa **5 dòng mỗi trang**.
+  - Thanh chuyển trang đặt cố định ngay phía trên bảng với 4 nút icon: **Trang đầu** (`PagerFirstButton`), **Trang trước** (`PagerPrevButton`), nhãn `Trang X / Y · N dòng` (`PagerInfoLabel`), **Trang sau** (`PagerNextButton`), **Trang cuối** (`PagerLastButton`).
+  - Bỏ thanh cuộn dọc trên `DataGridView` (`ScrollBars.Horizontal`), mở rộng chiều cao khung bảng vừa đủ số dòng hiện tại và chặn cuộn chuột dọc làm trôi dòng bên trong bảng.
+  - Cập nhật các nhãn mô tả từ `20 dòng/trang` sang `5 dòng/trang` (`NativeLayouts.cs`, `CatalogViews.cs`, `StocktakeForm.cs`, `DisposalForm.cs`).
+- Gọn giao diện theo ảnh đánh dấu (`client/Presentation/UiShell.cs`, `client/Presentation/UiControls.cs`):
+  - Bỏ khối hướng dẫn ở đáy sidebar (`Hướng dẫn sử dụng`, `Dùng thẻ trường để định danh.`).
+  - Bỏ thanh trạng thái/ngày dưới đáy khung chính `UiShell` (gồm dòng `Đã yêu cầu tải lại: ...`), giữ `SetStatus` an toàn nội bộ.
+  - Trong `Ui.Footer(...)`: trả về `null` khi màn hình không có nút thao tác chân trang (ẩn hẳn dòng gợi ý `Nháy đúp ô để sao chép...` và các dòng gợi ý chân trang tương tự), và khi có nút thao tác (`FooterActions`) thì chỉ hiển thị các nút, không hiển thị dòng chú thích.
+
+2. Kết quả kiểm thử (chạy sau lần sửa code cuối)
+
+- `dotnet build ThuVienDAU.sln -c Release --no-restore`: đạt (0 cảnh báo, 0 lỗi).
+- `cong_cu/kiem_tra_ui --workspace`: **87 kiểm tra đạt**, gồm:
+  - Xác nhận cây hiển thị đang mở trên `UiShell` không còn `Hướng dẫn sử dụng`, `Dùng thẻ trường để định danh`, `Nháy đúp ô để sao chép`, `Đã yêu cầu tải lại` và `dir` không còn `PageFooter`.
+  - Bảng độc giả và bảng đầu tài liệu với 43 bản ghi giả lập: trang 1 hiển thị 5 dòng ID `1..5`, `ScrollBars == Horizontal`, `Trang 1 / 9 · 43 dòng`, đủ 4 nút icon (`Trang đầu`/`Trang trước` tắt ở trang 1, `Trang sau`/`Trang cuối` bật và vẽ rõ icon); bấm Trang sau -> `6..10`; Trang cuối -> `41..43` (3 dòng); Trang trước -> `36..40`; Trang đầu -> `1..5`.
+  - Toàn bộ kiểm tra nút Làm mới (30 route/5 vai trò, F5, giữ bộ lọc, chống bấm lặp, hộp thoại Có/Không trên 9 form nháp) và sao chép độc giả (clipboard thật, số 0 đầu, Unicode, 4 mục menu chuột phải, tiêu đề/khoảng trắng hủy menu, `ExternalException`).
+- `cong_cu/kiem_tra_ui --holidays`: 8 kiểm tra đạt.
+- `cong_cu/kiem_tra_ui --roles`: 24 kiểm tra đạt.
+- `cong_cu/kiem_tra_ui --smoke`: 5 kiểm tra đạt.
+- `cong_cu/kiem_tra_ui --login`: 3 kiểm tra đạt.
+- `cong_cu/kiem_tra_ui` (render mặc định): dựng toàn bộ màn hình và kiểm bố cục 1366×768, 1280×720, 1024×650 đạt.
+- `cong_cu/kiem_tra_tcp`: 21 kiểm tra giao thức TCP đạt.
+- `cong_cu/kiem_tra_tv1_client --parse-only`: 7 kiểm tra đạt.
+- `cong_cu/kiem_tra_tv2_client`: 20 kiểm tra đạt.
+- `cong_cu/kiem_tra_tv3_client`: đạt (dựng control TV3 và kiểm tra vai trò/in phiếu).
+- `cong_cu/kiem_tra_server_host`: 16 kiểm tra đạt.
+- `cong_cu/kiem_tra_server_launcher`: 40 kiểm tra đạt.
+
+Ảnh chứng cứ mới:
+- `.tooling/workspace-refresh-copy/ui/readers-paged-5.png`
+- `.tooling/workspace-refresh-copy/ui/titles-paged-5.png`
+- `.tooling/workspace-refresh-copy/ui/results.txt`
+- `outputs/kiem_thu_ui_native/borrow.png`
+
+3. Bản chạy đã thống nhất (đã xóa các thư mục bản cũ trùng lặp)
+
+- Server: `artifacts/server-khoi-chay/win-x64/ThuVienDAU.ServerLauncher.exe` (giữ nguyên `appsettings.local.json`, `Cau_hinh_du_an.json` và `data/`).
+- Client: `artifacts/client-cap-nhat/win-x64/ThuVienDAU.exe`.
+
+Lưu ý: Khi dùng, mở lại cả server và client từ hai đường dẫn thống nhất trên; chưa chạy lại 3 bộ integration trên MySQL thật trong phiên này, và chưa commit/push Git.

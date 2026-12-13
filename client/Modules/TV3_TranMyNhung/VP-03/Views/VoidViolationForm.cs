@@ -13,7 +13,7 @@ namespace ThuVienDAU.Circulation.VP03
 
         private readonly TextBox _txtKeyword = new TextBox { Width = 220 };
         private readonly CheckBox _chkShowVoided = new CheckBox { Text = "Hiển thị cả phiếu đã hủy", AutoSize = true, Padding = new Padding(6, 5, 0, 0) };
-        private readonly Button _btnSearch = new Button { Text = "Tìm phiếu phạt", Width = 120 };
+        private readonly Button _btnSearch = new Button { Text = "Tìm kiếm", Width = 120 };
 
         private readonly DataGridView _grid = new DataGridView
         {
@@ -27,11 +27,13 @@ namespace ThuVienDAU.Circulation.VP03
         private readonly TextBox _txtReason = new TextBox { Width = 380 };
         private readonly Button _btnVoid = new Button { Text = "Xác nhận hủy hiệu lực phiếu phạt", Width = 230, Height = 36, Enabled = false };
 
+        private readonly ThuVienDAU.Presentation.UiGridPager _pager;
         private List<ViolationLookupItem> _items = new List<ViolationLookupItem>();
 
         public VoidViolationForm(ThuVienDAU.Models.SessionInfo session)
         {
             _service = new VoidViolationService(session);
+            _pager = ThuVienDAU.Presentation.UiGridPager.Attach(_grid, 330);
             Text = "VP-03 · Hủy hiệu lực phiếu phạt (Chỉ Quản lý thư viện - TV03)";
             Size = new Size(1040, 580);
             StartPosition = FormStartPosition.CenterParent;
@@ -79,37 +81,41 @@ namespace ThuVienDAU.Circulation.VP03
             _btnVoid.Click += async (s, e) => await SubmitVoidAsync();
 
             Load += async (s, e) => await LoadDataAsync();
+            ConfigureRefresh(() => LoadDataAsync(keepPage: true));
         }
 
-        private async Task LoadDataAsync()
+        private async Task LoadDataAsync(bool keepPage = false)
         {
             try
             {
                 _btnSearch.Enabled = false;
                 _items = await _service.SearchViolationsAsync(_txtKeyword.Text, _chkShowVoided.Checked);
-                _grid.Rows.Clear();
-
-                foreach (var x in _items)
+                _pager.SetManual(_items.Count, (offset, count) =>
                 {
-                    int idx = _grid.Rows.Add(
-                        $"#{x.ViolationId}",
-                        $"{x.ReaderName} ({x.ReaderCode})",
-                        x.ViolationType,
-                        $"{x.Amount:N0} đ",
-                        x.Status,
-                        x.ReceiptId.HasValue ? $"Phiếu thu #{x.ReceiptId.Value}" : "Chưa thu tiền",
-                        x.CreatedAt.ToString("dd/MM/yyyy HH:mm"),
-                        x.Description);
+                    _grid.Rows.Clear();
+                    for (int i = 0; i < count; i++)
+                    {
+                        var x = _items[offset + i];
+                        int idx = _grid.Rows.Add(
+                            $"#{x.ViolationId}",
+                            $"{x.ReaderName} ({x.ReaderCode})",
+                            x.ViolationType,
+                            $"{x.Amount:N0} đ",
+                            x.Status,
+                            x.ReceiptId.HasValue ? $"Phiếu thu #{x.ReceiptId.Value}" : "Chưa thu tiền",
+                            x.CreatedAt.ToString("dd/MM/yyyy HH:mm"),
+                            x.Description);
+                        _grid.Rows[idx].Tag = x;
 
-                    if (x.Status == "DA_HUY")
-                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Gray;
-                    else if (x.Status == "DA_XU_LY")
-                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkGreen;
-                    else
-                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Firebrick;
-                }
-
-                UpdateVoidButton();
+                        if (x.Status == "DA_HUY")
+                            _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Gray;
+                        else if (x.Status == "DA_XU_LY")
+                            _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkGreen;
+                        else
+                            _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Firebrick;
+                    }
+                    UpdateVoidButton();
+                }, resetPage: !keepPage);
             }
             catch (Exception ex)
             {
@@ -123,16 +129,15 @@ namespace ThuVienDAU.Circulation.VP03
 
         private void UpdateVoidButton()
         {
-            if (_grid.CurrentRow != null && _grid.CurrentRow.Index >= 0 && _grid.CurrentRow.Index < _items.Count)
-                _btnVoid.Enabled = _items[_grid.CurrentRow.Index].Status != "DA_HUY";
+            if (_grid.CurrentRow?.Tag is ViolationLookupItem item)
+                _btnVoid.Enabled = item.Status != "DA_HUY";
             else
                 _btnVoid.Enabled = false;
         }
 
         private async Task SubmitVoidAsync()
         {
-            if (_grid.CurrentRow == null || _grid.CurrentRow.Index < 0 || _grid.CurrentRow.Index >= _items.Count) return;
-            var selected = _items[_grid.CurrentRow.Index];
+            if (_grid.CurrentRow?.Tag is not ViolationLookupItem selected) return;
 
             string warn = selected.ReceiptId.HasValue
                 ? $"Phiếu phạt #{selected.ViolationId} ĐÃ THU TIỀN (Chứng từ PhieuThu #{selected.ReceiptId.Value}).\nKhi hủy hiệu lực, hệ thống vẫn GIỮ NGUYÊN chứng từ tiền đã thu và ghi nhật ký đối soát.\n\nBạn có chắc chắn muốn tiếp tục?"
@@ -156,13 +161,13 @@ namespace ThuVienDAU.Circulation.VP03
                 string receiptNote = res.HasExistingReceipt
                     ? $"\nChứng từ thu tiền: Vẫn giữ nguyên PhieuThu #{res.ReceiptId.Value} theo quy định kế toán."
                     : "";
-                string unlockNote = "\nQuyền mượn giữ nguyên; Quản lý thư viện quyết định mở riêng sau khi kiểm tra điều kiện.";
+                string unlockNote = "\nQuyền mượn giữ nguyên; Thủ thư quyết định mở riêng sau khi kiểm tra điều kiện.";
 
                 UiDialog.Show(this,
                     $"Đã hủy hiệu lực phiếu phạt #{res.ViolationId} thành công!\n" +
                     $"Người duyệt hủy: {res.ManagerName} | Thời gian: {res.VoidedAt:dd/MM/yyyy HH:mm}\n" +
                     $"Lý do đã lưu nhật ký: {res.Reason}" + receiptNote + unlockNote,
-                    "Hoàn tất VP-03", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    "Hoàn tất hủy phiếu phạt", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 _txtReason.Clear();
                 await LoadDataAsync();

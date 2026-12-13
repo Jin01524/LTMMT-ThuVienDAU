@@ -19,6 +19,12 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet restore ThuVienDAU.sln --locked-mode
       - run: dotnet build ThuVienDAU.sln --configuration Release --no-restore
+      - run: dotnet run --project cong_cu/kiem_tra_server_host --configuration Release
+      - run: dotnet run --project cong_cu/kiem_tra_server_launcher --configuration Release
+      - run: dotnet run --project cong_cu/kiem_tra_tv1_client --configuration Release -- --parse-only
+      - run: dotnet run --project cong_cu/kiem_tra_ui --configuration Release -- --roles
+      - run: dotnet run --project cong_cu/kiem_tra_ui --configuration Release -- --holidays
+      - run: dotnet run --project cong_cu/kiem_tra_ui --configuration Release -- --workspace
       - run: dotnet run --project cong_cu/kiem_tra_tcp --configuration Release -- .
       - run: dotnet run --project cong_cu/kiem_tra_tv2_client --configuration Release
       - run: dotnet run --project cong_cu/kiem_tra_tv3_client --configuration Release

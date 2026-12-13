@@ -77,6 +77,7 @@ PASS new open loan blocks stock finish
 PASS finish stock marks remaining expected copy missing
 PASS stock export detail
 PASS stock detail contains four expected plus unknown extra
+PASS stock detail unifies on SoDangKyCaBiet
 PASS exactly one missing at finish
 PASS stock shortage does not change copy to lost/disposed
 PASS completed stock cannot be scanned
@@ -91,6 +92,9 @@ PASS manager approves and disposes atomically
 PASS approved disposal persists book status
 PASS processed disposal cannot be processed twice
 PASS disposal list includes processing actors
+PASS disposal list exposes SoDangKyCaBiet without MaVach
+PASS disposal search by SoDangKyCaBiet
+PASS disposal filter matches SoDangKyCaBiet
 PASS second disposal proposal
 PASS manager rejects disposal
 PASS rejected disposal does not change book status

@@ -33,35 +33,25 @@ namespace ThuVienDAU.Circulation.PD01
         {
             AutoSize = true,
             ForeColor = Color.DarkBlue,
-            Text = "Quy định phòng đọc: Giữ thẻ trường + giao chìa khóa tủ khi VÀO; tối đa 2 cuốn đọc tại chỗ/lượt; thu hồi chìa khóa + trả thẻ khi RA."
+            Text = "Quy định phòng đọc: Đọc tài liệu tại chỗ tự do, không cần quét thẻ khi vào thư viện và không giới hạn số cuốn; chỉ quét thẻ khi mượn mang về ở mục Mượn sách."
         };
 
+        private readonly ThuVienDAU.Presentation.UiGridPager _pager;
         private List<ReadingRoomVisitItem> _visits = new List<ReadingRoomVisitItem>();
 
         public ReadingRoomForm(ThuVienDAU.Models.SessionInfo session)
         {
             _service = new ReadingRoomService(session);
-            Text = "PD-01 · Lượt vào và ra phòng đọc (TV03 - Trần Mỹ Nhung)";
+            _pager = ThuVienDAU.Presentation.UiGridPager.Attach(_grid, 300);
+            Text = "PD-01 · Phòng đọc (TV03 - Trần Mỹ Nhung)";
             Size = new Size(1000, 580);
             StartPosition = FormStartPosition.CenterParent;
 
-            var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, Padding = new Padding(12) };
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, Padding = new Padding(12) };
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            var grpScan = new GroupBox { Text = "1. Quét thẻ trường ghi nhận Vào / Ra phòng đọc", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
-            var row = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-            row.Controls.Add(new Label { Text = "Mã thẻ trường:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
-            row.Controls.Add(_txtCardCode);
-            row.Controls.Add(new Label { Text = "Số tủ/chìa khóa:", AutoSize = true, Padding = new Padding(8, 8, 0, 0) });
-            row.Controls.Add(_txtLocker);
-            row.Controls.Add(new Label { Text = "Ghi chú:", AutoSize = true, Padding = new Padding(8, 8, 0, 0) });
-            row.Controls.Add(_txtNote);
-            row.Controls.Add(_btnScan);
-            grpScan.Controls.Add(row);
-
-            var grpList = new GroupBox { Text = "2. Nhật ký lượt vào / ra trong ngày", Dock = DockStyle.Fill, Padding = new Padding(10) };
+            var grpList = new GroupBox { Text = "Theo dõi bạn đọc trong phòng", Dock = DockStyle.Fill, Padding = new Padding(10) };
             var listLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2 };
             listLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             listLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -84,53 +74,54 @@ namespace ThuVienDAU.Circulation.PD01
             listLayout.Controls.Add(_grid, 0, 1);
             grpList.Controls.Add(listLayout);
 
-            root.Controls.Add(grpScan, 0, 0);
-            root.Controls.Add(grpList, 0, 1);
-            root.Controls.Add(_lblRule, 0, 2);
+            root.Controls.Add(grpList, 0, 0);
+            root.Controls.Add(_lblRule, 0, 1);
             Controls.Add(root);
 
-            _btnScan.Click += async (s, e) => await ProcessScanAsync();
-            _txtCardCode.KeyDown += async (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await ProcessScanAsync(); } };
             _chkOnlyInside.CheckedChanged += async (s, e) => await LoadDataAsync();
             _btnRefresh.Click += async (s, e) => await LoadDataAsync();
             _grid.CellDoubleClick += (s, e) =>
             {
-                if (e.RowIndex >= 0 && e.RowIndex < _visits.Count)
+                if (e.RowIndex >= 0 && e.RowIndex < _grid.Rows.Count && _grid.Rows[e.RowIndex].Tag is ReadingRoomVisitItem visit)
                 {
-                    _txtCardCode.Text = _visits[e.RowIndex].ReaderCode;
+                    _txtCardCode.Text = visit.ReaderCode;
                     _txtCardCode.Focus();
                 }
             };
 
             Load += async (s, e) => await LoadDataAsync();
+            ConfigureRefresh(() => LoadDataAsync(keepPage: true));
         }
 
-        private async Task LoadDataAsync()
+        private async Task LoadDataAsync(bool keepPage = false)
         {
             try
             {
                 _btnRefresh.Enabled = false;
                 _visits = await _service.GetTodayVisitsAsync("", _chkOnlyInside.Checked);
-                _grid.Rows.Clear();
-
-                foreach (var v in _visits)
+                _pager.SetManual(_visits.Count, (offset, count) =>
                 {
-                    int idx = _grid.Rows.Add(
-                        $"#{v.VisitId}",
-                        v.ReaderCode,
-                        v.ReaderName,
-                        v.ReaderType,
-                        v.CheckInTime.ToString("HH:mm:ss"),
-                        v.CheckOutTime.HasValue ? v.CheckOutTime.Value.ToString("HH:mm:ss") : "—",
-                        string.IsNullOrEmpty(v.LockerKey) ? "Không" : v.LockerKey,
-                        v.IsInside ? "ĐANG TRONG PHÒNG" : "Đã ra phòng",
-                        v.Note);
-
-                    _grid.Rows[idx].DefaultCellStyle.ForeColor = v.IsInside ? Color.DarkGreen : Color.DimGray;
-                }
+                    _grid.Rows.Clear();
+                    for (int i = 0; i < count; i++)
+                    {
+                        var v = _visits[offset + i];
+                        int idx = _grid.Rows.Add(
+                            $"#{v.VisitId}",
+                            v.ReaderCode,
+                            v.ReaderName,
+                            v.ReaderType,
+                            v.CheckInTime.ToString("HH:mm:ss"),
+                            v.CheckOutTime.HasValue ? v.CheckOutTime.Value.ToString("HH:mm:ss") : "—",
+                            string.IsNullOrEmpty(v.LockerKey) ? "Không" : v.LockerKey,
+                            v.IsInside ? "ĐANG TRONG PHÒNG" : "Đã ra phòng",
+                            v.Note);
+                        _grid.Rows[idx].Tag = v;
+                        _grid.Rows[idx].DefaultCellStyle.ForeColor = v.IsInside ? Color.DarkGreen : Color.DimGray;
+                    }
+                }, resetPage: !keepPage);
 
                 int insideCount = _visits.Count(x => x.IsInside);
-                _lblRule.Text = $"Hôm nay: {_visits.Count} lượt | Đang có mặt trong phòng đọc: {insideCount} người | Quy định: Tối đa 2 cuốn đọc tại chỗ/lượt, giữ thẻ + giao chìa khóa khi vào.";
+                _lblRule.Text = $"Hôm nay: {_visits.Count} lượt | Đang có mặt trong phòng đọc: {insideCount} người | Đọc tại chỗ tự do, không giới hạn số cuốn.";
             }
             catch (Exception ex)
             {

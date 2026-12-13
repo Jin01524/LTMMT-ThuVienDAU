@@ -28,10 +28,13 @@ namespace ThuVienDAU.Circulation.BC03
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         };
 
+        private readonly ThuVienDAU.Presentation.UiGridPager _pager;
+
         public CirculationStatsForm(ThuVienDAU.Models.SessionInfo session)
         {
             _service = new CirculationStatsService(session);
-            Text = "BC-03 · Thống kê lưu thông, quá hạn và thu tiền (TV03 - Trần Mỹ Nhung)";
+            _pager = ThuVienDAU.Presentation.UiGridPager.Attach(_grid, 300);
+            Text = "Thống kê lưu thông, quá hạn và thu tiền";
             Size = new Size(1060, 640);
             StartPosition = FormStartPosition.CenterParent;
 
@@ -90,6 +93,7 @@ namespace ThuVienDAU.Circulation.BC03
 
             _btnLoad.Click += async (s, e) => await LoadReportAsync();
             Load += async (s, e) => await LoadReportAsync();
+            ConfigureRefresh(LoadReportAsync);
         }
 
         private async Task LoadReportAsync()
@@ -130,21 +134,25 @@ namespace ThuVienDAU.Circulation.BC03
                         $"(Chi tiết phân tách kênh thu hiển thị cho Quản lý thư viện)";
                 }
 
-                _grid.Rows.Clear();
-                foreach (var row in rep.DailyRows)
+                _pager.SetManual(rep.DailyRows.Count, (offset, count) =>
                 {
-                    _grid.Rows.Add(
-                        row.ReportDate.ToString("dd/MM/yyyy"),
-                        $"{row.BorrowedCount} cuốn",
-                        $"{row.ReturnedCount} cuốn",
-                        $"{row.ReadingRoomVisits} lượt",
-                        $"{row.FineAssessed:N0} đ",
-                        $"{row.FineCollected:N0} đ");
-                }
+                    _grid.Rows.Clear();
+                    for (int i = 0; i < count; i++)
+                    {
+                        var row = rep.DailyRows[offset + i];
+                        _grid.Rows.Add(
+                            row.ReportDate.ToString("dd/MM/yyyy"),
+                            $"{row.BorrowedCount} cuốn",
+                            $"{row.ReturnedCount} cuốn",
+                            $"{row.ReadingRoomVisits} lượt",
+                            $"{row.FineAssessed:N0} đ",
+                            $"{row.FineCollected:N0} đ");
+                    }
+                }, resetPage: false);
             }
             catch (Exception ex)
             {
-                UiDialog.Show(this, ex.Message, "Không thể tải báo cáo BC-03", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UiDialog.Show(this, ex.Message, "Không thể tải báo cáo phục vụ bạn đọc", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally
             {

@@ -14,14 +14,16 @@ public sealed class CatalogService(ICatalogSessionResolver? sessions)
         {
             if (request.Version != 1 || string.IsNullOrWhiteSpace(request.RequestId) || request.RequestId.Length > 64)
                 throw new InvalidOperationException("Phiên bản hoặc mã yêu cầu không hợp lệ.");
-            var actor = sessions?.Resolve(request.SessionToken) ?? throw new UnauthorizedAccessException("Chưa có phiên Biên mục. Chờ HT-02 hoặc dùng chế độ thử loopback được cấp trên server.");
+            if (string.IsNullOrWhiteSpace(request.SessionToken))
+                throw new UnauthorizedAccessException("Cần đăng nhập tài khoản trước khi sử dụng chức năng biên mục và kho.");
+            var actor = sessions?.Resolve(request.SessionToken) ?? throw new UnauthorizedAccessException("Phiên đăng nhập đã hết hạn hoặc máy chủ vừa khởi động lại. Vui lòng đăng xuất và đăng nhập lại.");
             await using var db = await new MySqlConnectionFactory(DatabaseOptions.Load()).OpenAsync(ct);
             await using var tx = await db.BeginTransactionAsync(ct);
             var store = new CatalogStore(db, tx);
             // Lock actor until transaction completes; client cannot supply/override this identity.
             var account = await store.Rows("SELECT VaiTro FROM TaiKhoan WHERE IdTaiKhoan=@id AND DangHoatDong=1 FOR UPDATE", ct, ("id",actor));
-            if (account.Count != 1 || !(new[]{"BIEN_MUC","QUAN_LY_THU_VIEN"}.Contains(account[0]["VaiTro"]?.ToString()) || (request.Command is "TV2_COPY_LOOKUP" or "TV2_BIBLIO_GET") && account[0]["VaiTro"]?.ToString()=="THU_THU"))
-                throw new UnauthorizedAccessException("Tài khoản đã khóa hoặc không có quyền Biên mục/Quản lý.");
+            if (account.Count != 1 || !(new[]{"BIEN_MUC","QUAN_LY_THU_VIEN"}.Contains(account[0]["VaiTro"]?.ToString()) || (request.Command is "TV2_COPY_LOOKUP" or "TV2_BIBLIO_GET" or "TV2_TITLE_LIST" or "TV2_COPY_LIST") && account[0]["VaiTro"]?.ToString()=="THU_THU"))
+                throw new UnauthorizedAccessException("Tài khoản đã bị khóa hoặc không có quyền thực hiện chức năng biên mục và kho.");
             object result;
             if(WorkDispatcher.Handles(request.Command)) result=await WorkDispatcher.Run(store,request,actor,account[0]["VaiTro"]!.ToString()!,ct);
             else if (request.Command.EndsWith("_LIST",StringComparison.Ordinal))
@@ -29,9 +31,9 @@ public sealed class CatalogService(ICatalogSessionResolver? sessions)
                 var q = Payload<CatalogQuery>(request); if (q.Text is null || q.Text.Length > 100 || q.Offset < 0 || q.Offset > 1000000) throw new InvalidOperationException("Bộ lọc không hợp lệ.");
                 var term = "%" + q.Text.Replace("!","!!").Replace("%","!%").Replace("_","!_") + "%";
                 if (request.Command == "TV2_DDC_LIST") result = (await store.Rows("SELECT * FROM MucPhanLoaiDDC WHERE MaDDC LIKE @q ESCAPE '!' OR TenMuc LIKE @q ESCAPE '!' ORDER BY MaDDC LIMIT 100 OFFSET @off",ct,("q",term),("off",q.Offset))).Select(CatalogStore.Ddc).ToArray();
-                else if (request.Command == "TV2_TITLE_LIST") result = (await store.Rows("SELECT * FROM DauTaiLieu WHERE NhanDe LIKE @q ESCAPE '!' OR CAST(IdDauTaiLieu AS CHAR)=@exact ORDER BY IdDauTaiLieu DESC LIMIT 100 OFFSET @off",ct,("q",term),("exact",q.Text),("off",q.Offset))).Select(CatalogStore.Title).ToArray();
-                else if(request.Command=="TV2_LOCATION_LIST") result=(await store.Rows("SELECT * FROM ViTriLuuTru WHERE DayKe LIKE @q ESCAPE '!' OR Ngan LIKE @q ESCAPE '!' ORDER BY DayKe,Ngan,IdViTri LIMIT 100 OFFSET @off",ct,("q",term),("off",q.Offset))).Select(CatalogStore.Location).ToArray();
-                else if(request.Command=="TV2_COPY_LIST") result=(await store.Rows(InventoryService.CopySelect+" WHERE b.SoDangKyCaBiet LIKE @q ESCAPE '!' OR b.MaVach LIKE @q ESCAPE '!' OR d.NhanDe LIKE @q ESCAPE '!' ORDER BY b.IdBanTaiLieu DESC LIMIT 100 OFFSET @off",ct,("q",term),("off",q.Offset))).Select(CatalogStore.Copy).ToArray();
+                else if (request.Command == "TV2_TITLE_LIST") result = (await store.Rows("SELECT * FROM DauTaiLieu WHERE NhanDe LIKE @q ESCAPE '!' OR CAST(IdDauTaiLieu AS CHAR)=@exact ORDER BY IdDauTaiLieu ASC LIMIT 100 OFFSET @off",ct,("q",term),("exact",q.Text),("off",q.Offset))).Select(CatalogStore.Title).ToArray();
+                else if(request.Command=="TV2_LOCATION_LIST") result=(await store.Rows("SELECT * FROM ViTriLuuTru WHERE DayKe LIKE @q ESCAPE '!' OR Ngan LIKE @q ESCAPE '!' ORDER BY IdViTri ASC LIMIT 100 OFFSET @off",ct,("q",term),("off",q.Offset))).Select(CatalogStore.Location).ToArray();
+                else if(request.Command=="TV2_COPY_LIST") result=(await store.Rows(InventoryService.CopySelect+" WHERE b.SoDangKyCaBiet LIKE @q ESCAPE '!' OR b.MaVach LIKE @q ESCAPE '!' OR d.NhanDe LIKE @q ESCAPE '!' ORDER BY b.IdBanTaiLieu ASC LIMIT 100 OFFSET @off",ct,("q",term),("off",q.Offset))).Select(CatalogStore.Copy).ToArray();
                 else throw new InvalidOperationException("Lệnh danh mục không hợp lệ.");
             }
             else if (request.Command == "TV2_DDC_SAVE")
@@ -71,15 +73,15 @@ public sealed class CatalogService(ICatalogSessionResolver? sessions)
             else if(request.Command=="TV2_COPY_SAVE") result=await InventoryService.SaveCopy(store,Payload<CopyItem>(request),actor,ct);
             else if(request.Command=="TV2_COPY_LOOKUP")
             {
-                var query=Payload<BarcodeQuery>(request);Need(query.MaVach,100,"Barcode");
-                var rows=await store.Rows("SELECT * FROM BanTaiLieu WHERE MaVach=@barcode FOR UPDATE",ct,("barcode",query.MaVach.Trim()));
-                if(rows.Count==0)throw new InvalidOperationException("Không tìm thấy bản sách theo barcode.");
+                var query=Payload<BarcodeQuery>(request);Need(query.MaVach,100,"Số ĐKCB");
+                var rows=await store.Rows("SELECT * FROM BanTaiLieu WHERE SoDangKyCaBiet=@barcode OR MaVach=@barcode FOR UPDATE",ct,("barcode",query.MaVach.Trim()));
+                if(rows.Count==0)throw new InvalidOperationException("Không tìm thấy bản sách theo số ĐKCB.");
                 var id=Convert.ToInt32(rows[0]["IdBanTaiLieu"]);
                 var copy=CatalogStore.Copy((await store.Rows(InventoryService.CopySelect+" WHERE b.IdBanTaiLieu=@id",ct,("id",id)))[0]);
                 var active=(await store.Rows("SELECT IdChiTietMuon FROM ChiTietPhieuMuon WHERE IdBanTaiLieu=@id AND TrangThai='DANG_MUON'",ct,("id",id))).Count>0;
                 result=new CopyLookup(copy,active);
             }
-            else throw new InvalidOperationException("Lệnh TV2 chưa được triển khai.");
+            else throw new InvalidOperationException("Chức năng biên mục này chưa được hỗ trợ trên máy chủ.");
             await tx.CommitAsync(ct);
             return new(1,request.RequestId,true,JsonSerializer.SerializeToElement(result,TcpProtocol.Json));
         }

@@ -13,6 +13,9 @@ public sealed record ProjectMember(int IdDocGia, string VaiTro, string HoTen = "
 public sealed record AttachmentItem(string TenTep, string DuongDan);
 public sealed record ProjectItem(int IdDauTaiLieu, string? MaNganh, string? KhoaHoc, ProjectMember[] ThanhVien,
     AttachmentItem[] DanhSachTep, ulong PhienBan);
+public sealed record ProjectSummaryItem(int IdDauTaiLieu, string NhanDe, string LoaiTaiLieu,
+    string? MaNganh, string? TenNganh, string? KhoaHoc, string SinhVienThucHien,
+    string NguoiHuongDan, int SoTep);
 public sealed record FileBegin(int IdDauTaiLieu, ulong PhienBan, string TenTep, int KichThuoc);
 public sealed record FileTicket(string MaTep, int ViTri = 0);
 public sealed record FileChunk(string MaTep, int ViTri, string DuLieu);

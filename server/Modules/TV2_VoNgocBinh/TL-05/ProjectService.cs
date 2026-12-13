@@ -3,6 +3,40 @@ using ThuVienDAU.Protocol;
 namespace ThuVienDAU.Catalog;
 internal static class ProjectService
 {
+    internal static async Task<ProjectSummaryItem[]> List(CatalogStore s,CatalogQuery q,CancellationToken ct)
+    {
+        var term=WorkRules.Like(q);
+        var rows=await s.Rows(@"
+            SELECT d.IdDauTaiLieu, d.NhanDe, d.LoaiTaiLieu, d.MaNganh, n.TenNganh, d.KhoaHoc,
+                   COALESCE(GROUP_CONCAT(DISTINCT CASE WHEN v.VaiTro='THUC_HIEN' THEN CONCAT(dg.HoTen,' (',dg.MaDinhDanhTruong,')') END ORDER BY dg.HoTen SEPARATOR ', '), '') AS SinhVienThucHien,
+                   COALESCE(GROUP_CONCAT(DISTINCT CASE WHEN v.VaiTro='HUONG_DAN' THEN dg.HoTen END ORDER BY dg.HoTen SEPARATOR ', '), '') AS NguoiHuongDan,
+                   COALESCE(MAX(JSON_LENGTH(d.DanhSachTep)), 0) AS SoTep
+            FROM DauTaiLieu d
+            LEFT JOIN NganhDaoTao n ON n.MaNganh = d.MaNganh
+            LEFT JOIN ThanhVienDeTai v ON v.IdDauTaiLieu = d.IdDauTaiLieu
+            LEFT JOIN DocGia dg ON dg.IdDocGia = v.IdDocGia
+            WHERE d.LoaiTaiLieu IN ('DO_AN','LUAN_VAN')
+              AND (d.NhanDe LIKE @q ESCAPE '!'
+                   OR CAST(d.IdDauTaiLieu AS CHAR) = @exact
+                   OR COALESCE(d.MaNganh,'') LIKE @q ESCAPE '!'
+                   OR COALESCE(n.TenNganh,'') LIKE @q ESCAPE '!'
+                   OR COALESCE(d.KhoaHoc,'') LIKE @q ESCAPE '!'
+                   OR COALESCE(dg.HoTen,'') LIKE @q ESCAPE '!'
+                   OR COALESCE(dg.MaDinhDanhTruong,'') LIKE @q ESCAPE '!')
+            GROUP BY d.IdDauTaiLieu, d.NhanDe, d.LoaiTaiLieu, d.MaNganh, n.TenNganh, d.KhoaHoc
+            ORDER BY d.IdDauTaiLieu ASC
+            LIMIT 100 OFFSET @off",ct,("q",term),("exact",q.Text.Trim()),("off",q.Offset));
+        return rows.Select(r=>new ProjectSummaryItem(
+            Convert.ToInt32(r["IdDauTaiLieu"]),
+            (string)r["NhanDe"]!,
+            (string)r["LoaiTaiLieu"]!,
+            r["MaNganh"] as string,
+            r["TenNganh"] as string,
+            r["KhoaHoc"] as string,
+            r["SinhVienThucHien"] as string ?? "",
+            r["NguoiHuongDan"] as string ?? "",
+            Convert.ToInt32(r["SoTep"] ?? 0))).ToArray();
+    }
     internal static async Task<ProjectItem> Get(CatalogStore s,int id,CancellationToken ct)
     {
         var t=await WorkRules.Title(s,id,ct);RequireProject(t);

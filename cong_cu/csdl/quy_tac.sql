@@ -33,11 +33,16 @@ END$$
 CREATE TRIGGER DocGia_ChanXoa BEFORE DELETE ON DocGia FOR EACH ROW
 BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Khong xoa doc gia; hay khoa quyen hoac ngung hoat dong.'; END$$
 CREATE TRIGGER DocGia_KiemTraThem BEFORE INSERT ON DocGia FOR EACH ROW
-BEGIN IF NEW.DuocMuon=0 THEN CALL KiemTraQuanLy(NEW.IdNguoiDoiQuyen); END IF; END$$
+BEGIN
+    IF NEW.DuocMuon=0 AND NOT EXISTS (SELECT 1 FROM TaiKhoan t WHERE t.IdTaiKhoan=NEW.IdNguoiDoiQuyen AND t.DangHoatDong=1 AND t.VaiTro='THU_THU') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Chi Thu thu duoc thuc hien thao tac nay.';
+    END IF;
+END$$
 CREATE TRIGGER DocGia_KiemTraSua BEFORE UPDATE ON DocGia FOR EACH ROW
 BEGIN
-    IF NEW.DuocMuon<>OLD.DuocMuon OR NOT(NEW.KhoaDen <=> OLD.KhoaDen) OR NOT(NEW.LyDoKhoa <=> OLD.LyDoKhoa) THEN
-        CALL KiemTraQuanLy(NEW.IdNguoiDoiQuyen);
+    IF (NEW.DuocMuon<>OLD.DuocMuon OR NOT(NEW.KhoaDen <=> OLD.KhoaDen) OR NOT(NEW.LyDoKhoa <=> OLD.LyDoKhoa))
+        AND NOT EXISTS (SELECT 1 FROM TaiKhoan t WHERE t.IdTaiKhoan=NEW.IdNguoiDoiQuyen AND t.DangHoatDong=1 AND t.VaiTro='THU_THU') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Chi Thu thu duoc thuc hien thao tac nay.';
     END IF;
 END$$
 CREATE TRIGGER DocGia_LuuDoiQuyen AFTER UPDATE ON DocGia FOR EACH ROW

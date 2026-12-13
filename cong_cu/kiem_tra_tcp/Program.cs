@@ -45,6 +45,10 @@ try
     Check(!(await Send("UNKNOWN")).Success, "unknown command rejected");
     var tv3 = await new TcpCommandClient().SendAsync("TV3_HISTORY", new { statusFilter = "TAT_CA" }, null);
     Check(!tv3.Success && tv3.Error?.StartsWith("Cần đăng nhập", StringComparison.Ordinal) == true, "production dispatcher routes TV3 and rejects before opening DB without a session");
+    var tv2NoSession = await new TcpCommandClient().SendAsync("TV2_TITLE_LIST", new { text = "" }, null);
+    Check(!tv2NoSession.Success && tv2NoSession.Error?.StartsWith("Cần đăng nhập", StringComparison.Ordinal) == true && !tv2NoSession.Error.Contains("HT-02") && !tv2NoSession.Error.Contains("loopback"), "production dispatcher routes TV2 and rejects missing session with plain Vietnamese message");
+    var tv2Expired = await new TcpCommandClient().SendAsync("TV2_TITLE_LIST", new { text = "" }, new string('a', 64));
+    Check(!tv2Expired.Success && tv2Expired.Error?.Contains("hết hạn", StringComparison.Ordinal) == true && !tv2Expired.Error.Contains("HT-02") && !tv2Expired.Error.Contains("loopback"), "production dispatcher routes TV2 and rejects expired/unknown session with plain Vietnamese message");
     Check(!(await Send("FIXTURE_CLOCK")).Success && !(await Send("FIXTURE_CALENDAR")).Success, "production server exposes no test clock/calendar commands");
     using (var tcp = new TcpClient())
     {
