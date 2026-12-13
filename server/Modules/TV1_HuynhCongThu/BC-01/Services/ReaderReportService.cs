@@ -65,7 +65,7 @@ public sealed class ReaderReportService(DatabaseOptions options, AuthenticationS
                    (SELECT COUNT(*) FROM ViPham v
                     WHERE v.IdDocGia=d.IdDocGia AND v.TrangThai='CHUA_XU_LY')
             {joins}
-            ORDER BY d.HoTen, d.MaDinhDanhTruong
+            ORDER BY d.IdDocGia ASC
             LIMIT {MaxReaderRows + 1}";
         AddFilters(readersCommand, readerType, faculty, major);
         await using var reader = await readersCommand.ExecuteReaderAsync(cancellationToken);
@@ -115,7 +115,7 @@ public sealed class ReaderReportService(DatabaseOptions options, AuthenticationS
                    n.BangDuLieu,n.KhoaBanGhi,CAST(n.ChiTiet AS CHAR)
             FROM NhatKy n LEFT JOIN TaiKhoan a ON a.IdTaiKhoan=n.IdTaiKhoan
             WHERE n.BangDuLieu='DocGia' AND n.ThoiDiem>=@from AND n.ThoiDiem<@to
-            ORDER BY n.ThoiDiem DESC,n.IdNhatKy DESC LIMIT 500";
+            ORDER BY n.IdNhatKy ASC LIMIT 500";
         command.Parameters.AddWithValue("@from", from);
         command.Parameters.AddWithValue("@to", to);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);

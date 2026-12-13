@@ -12,12 +12,20 @@ public sealed partial class ReaderImportForm : StyledForm
     private readonly Label summary = new();
     private IReadOnlyList<ReaderImportRow> rows = Array.Empty<ReaderImportRow>();
     private ReaderImportCommand? previewCommand;
+    private readonly Button selectButton = new() { Text = "Chọn Excel/CSV…", AutoSize = true };
+    private readonly Button previewButton = new() { Text = "Kiểm tra / xem trước", AutoSize = true, Enabled = false };
+    private readonly Button importButton = new() { Text = "Xác nhận nhập dòng hợp lệ", AutoSize = true, Enabled = false };
+    private readonly Button exportButton = new() { Text = "Xuất dòng lỗi…", AutoSize = true, Enabled = false };
+    private readonly UiGridPager pager;
+    private IReadOnlyList<ReaderImportRowResult> currentResults = Array.Empty<ReaderImportRowResult>();
 
     public ReaderImportForm(ReaderImportClientService service, SessionContext sessionContext)
     {
         this.service = service;
         this.sessionContext = sessionContext;
+        pager = UiGridPager.Attach(grid);
         InitializeUi();
+        ConfigureRefresh(async () => { if (previewCommand is not null) await PreviewAsync(importButton, exportButton); });
     }
 
     private void InitializeUi()
@@ -28,10 +36,6 @@ public sealed partial class ReaderImportForm : StyledForm
         ClientSize = new Size(1100, 650);
 
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, Padding = new Padding(8), WrapContents = false };
-        var selectButton = new Button { Text = "Chọn Excel/CSV…", AutoSize = true };
-        var previewButton = new Button { Text = "Kiểm tra / xem trước", AutoSize = true, Enabled = false };
-        var importButton = new Button { Text = "Xác nhận nhập dòng hợp lệ", AutoSize = true, Enabled = false };
-        var exportButton = new Button { Text = "Xuất dòng lỗi…", AutoSize = true, Enabled = false };
         selectButton.Click += (_, _) => SelectFile(previewButton, importButton, exportButton);
         previewButton.Click += async (_, _) => await PreviewAsync(importButton, exportButton);
         importButton.Click += async (_, _) => await CommitAsync(importButton, exportButton);
@@ -41,14 +45,19 @@ public sealed partial class ReaderImportForm : StyledForm
         summary.Dock = DockStyle.Top;
         summary.Height = 36;
         summary.Padding = new Padding(12, 8, 0, 0);
-        summary.Text = "Chọn file .xlsx hoặc .csv (tối đa 500 dòng, 10 MiB).";
+        summary.Text = "Chọn .xlsx hoặc .csv. Không dùng cột Khóa học; khóa sinh viên tự suy ra từ 2 chữ số đầu của MSSV.";
 
         grid.Dock = DockStyle.Fill;
         grid.ReadOnly = true;
         grid.AllowUserToAddRows = false;
         grid.AllowUserToDeleteRows = false;
         grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells;
-        grid.DataSource = new List<ReaderImportRowResult>();
+        pager.SetItems(Array.Empty<ReaderImportRowResult>());
+        grid.DataBindingComplete += (_, _) =>
+        {
+            foreach (var (key, title) in new[] { ("RowNumber", "Dòng"), ("SchoolCode", "Mã trường"), ("Action", "Hồ sơ"), ("Error", "Lỗi"), ("AccountAction", "Tài khoản") })
+                if (grid.Columns[key] is { } column) column.HeaderText = title;
+        };
 
         Controls.Add(grid);
         Controls.Add(summary);
@@ -69,9 +78,10 @@ public sealed partial class ReaderImportForm : StyledForm
         {
             rows = service.ReadFile(dialog.FileName);
             previewCommand = new ReaderImportCommand(Guid.NewGuid().ToString("N"), rows.ToArray());
-            grid.DataSource = rows.Select(row => new ReaderImportRowResult(row.RowNumber,
+            currentResults = rows.Select(row => new ReaderImportRowResult(row.RowNumber,
                 string.IsNullOrEmpty(row.MaSinhVien) ? row.MaGiangVien ?? "" : row.MaSinhVien,
                 "CHỜ KIỂM TRA", null)).ToList();
+            pager.SetItems(currentResults);
             summary.Text = $"Đã đọc {rows.Count} dòng. Chưa ghi dữ liệu vào CSDL.";
             previewButton.Enabled = true;
             importButton.Enabled = false;
@@ -104,36 +114,53 @@ public sealed partial class ReaderImportForm : StyledForm
     {
         var session = sessionContext.Current;
         if (session is null || previewCommand is null) return;
-        if (UiDialog.Show(this, "Chỉ các dòng hợp lệ sẽ được thêm/cập nhật. Ô trống khi cập nhật được giữ nguyên. Tiếp tục?",
+        if (UiDialog.Show(this, "Nhập dòng hợp lệ và tự cấp tài khoản sinh viên chưa có: tên đăng nhập = MSSV, mật khẩu ban đầu = ngày sinh ddMMyyyy. Tài khoản đã có được giữ nguyên. Tiếp tục?",
                 "Xác nhận nhập độc giả", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         importButton.Enabled = false;
+        selectButton.Enabled = previewButton.Enabled = exportButton.Enabled = false;
+        UseWaitCursor = true;
         try
         {
             var result = await service.CommitAsync(session.SessionId, previewCommand);
             ShowResult(result);
             exportButton.Enabled = result.ErrorRows > 0;
             UiDialog.Show(this,
-                $"Đã nhập {result.ValidRows} dòng (thêm mới {result.CreatedRows}, cập nhật {result.UpdatedRows}); {result.ErrorRows} dòng lỗi không được ghi.",
+                $"Đã nhập {result.ValidRows} dòng (thêm mới {result.CreatedRows}, cập nhật {result.UpdatedRows}); {result.ErrorRows} dòng lỗi không được ghi.\nĐã tự cấp {result.CreatedAccounts} tài khoản sinh viên. Tên đăng nhập: MSSV; mật khẩu ban đầu: ngày sinh ddMMyyyy.",
                 "Kết quả nhập", MessageBoxButtons.OK, MessageBoxIcon.Information);
             previewCommand = null;
+            if (result.ErrorRows == 0)
+            {
+                rows = [];
+                currentResults = [];
+                pager.SetItems(currentResults);
+                summary.Text = $"Đã nhập xong {result.ValidRows} dòng hợp lệ. Sẵn sàng chọn tệp mới.";
+            }
         }
         catch (Exception exception)
         {
             UiDialog.Show(this, exception.Message, "Không hoàn tất nhập", MessageBoxButtons.OK, MessageBoxIcon.Error);
             importButton.Enabled = true;
         }
+        finally
+        {
+            UseWaitCursor = false;
+            selectButton.Enabled = true;
+            previewButton.Enabled = previewCommand is not null;
+            exportButton.Enabled = currentResults.Any(row => !string.IsNullOrWhiteSpace(row.Error));
+        }
     }
 
     private void ShowResult(ReaderImportResult result)
     {
-        grid.DataSource = result.Results.ToList();
-        summary.Text = $"Tổng {result.TotalRows} · hợp lệ {result.ValidRows} · lỗi {result.ErrorRows} · thêm {result.CreatedRows} · cập nhật {result.UpdatedRows}";
+        currentResults = result.Results;
+        pager.SetItems(currentResults);
+        summary.Text = $"Tổng {result.TotalRows} · hợp lệ {result.ValidRows} · lỗi {result.ErrorRows} · thêm {result.CreatedRows} · cập nhật {result.UpdatedRows} · tài khoản mới {result.CreatedAccounts}";
     }
 
     private void ExportErrors()
     {
-        if (grid.DataSource is not List<ReaderImportRowResult> rowsWithErrors) return;
-        var errors = rowsWithErrors.Where(row => !string.IsNullOrWhiteSpace(row.Error)).ToArray();
+        if (currentResults.Count == 0) return;
+        var errors = currentResults.Where(row => !string.IsNullOrWhiteSpace(row.Error)).ToArray();
         if (errors.Length == 0) return;
         using var dialog = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "DG01_dong_loi.csv", AddExtension = true };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;

@@ -65,6 +65,8 @@ namespace ThuVienDAU.Circulation.LT01
         public decimal UnpaidFineTotal { get; set; }
         public int OverdueCount { get; set; }
         public List<int> ActiveTitleIds { get; set; } = new List<int>();
+        public int ActiveReservationCount { get; set; }
+        public List<int> ReservedTitleIds { get; set; } = new List<int>();
     }
 
     public class BorrowCopyLookup
@@ -74,9 +76,49 @@ namespace ThuVienDAU.Circulation.LT01
         public string Barcode { get; set; }
         public string RegistrationNumber { get; set; }
         public string TitleName { get; set; }
+        public string TitleType { get; set; } = "";
         public string Status { get; set; }
         public string Condition { get; set; }
         public string LocationText { get; set; }
+        public int AvailableCopyCount { get; set; }
+        public int ActiveLoanCopyCount { get; set; }
+        public int? HeldForReaderId { get; set; }
+        public string HeldForReaderCode { get; set; } = "";
+        public string HeldForReaderName { get; set; } = "";
+    }
+
+    public class ReservationTitleLookup
+    {
+        public int TitleId { get; set; }
+        public string TitleName { get; set; } = "";
+        public int TotalCopyCount { get; set; }
+        public int AvailableCopyCount { get; set; }
+        public int ActiveLoanCopyCount { get; set; }
+        public int PendingReservationCount { get; set; }
+    }
+
+    public class StudyReservationItem
+    {
+        public long ReservationId { get; set; }
+        public string ReservationCode { get; set; } = "";
+        public int ReaderId { get; set; }
+        public string ReaderCode { get; set; } = "";
+        public string ReaderName { get; set; } = "";
+        public int TitleId { get; set; }
+        public string TitleName { get; set; } = "";
+        public int SemesterMonths { get; set; }
+        public string BorrowPurpose { get; set; } = "THONG_THUONG";
+        public string BorrowPurposeLabel { get; set; } = "Mượn thông thường";
+        public string PurposeNote { get; set; } = "";
+        public string Status { get; set; } = "";
+        public string StatusLabel { get; set; } = "";
+        public int QueuePosition { get; set; }
+        public int? AssignedCopyId { get; set; }
+        public string AssignedRegistrationNumber { get; set; } = "";
+        public string AssignedBarcode { get; set; } = "";
+        public string AssignedLocationText { get; set; } = "";
+        public DateTime CreatedAt { get; set; }
+        public DateTime? ReadyAt { get; set; }
     }
 
     public class BorrowReceiptItem
@@ -95,6 +137,10 @@ namespace ThuVienDAU.Circulation.LT01
         public string ReaderCode { get; set; }
         public string ReaderName { get; set; }
         public DateTime BorrowedAt { get; set; }
+        public string BorrowPurpose { get; set; } = "THONG_THUONG";
+        public string BorrowPurposeLabel { get; set; } = "Mượn thông thường";
+        public int? SemesterMonths { get; set; }
+        public string PurposeNote { get; set; } = "";
         public List<BorrowReceiptItem> Items { get; set; } = new List<BorrowReceiptItem>();
     }
 
@@ -132,6 +178,7 @@ namespace ThuVienDAU.Circulation.LT02
         public int DetailId { get; set; }
         public int LoanId { get; set; }
         public string Barcode { get; set; }
+        public string RegistrationNumber { get; set; }
         public string TitleName { get; set; }
         public string ReaderCode { get; set; }
         public string ReaderName { get; set; }
@@ -140,6 +187,10 @@ namespace ThuVienDAU.Circulation.LT02
         public string ReturnOutcome { get; set; }
         public bool HasViolationBasis { get; set; }
         public string ViolationSummary { get; set; }
+        public int? ReservedForReaderId { get; set; }
+        public string ReservedForReaderCode { get; set; } = "";
+        public string ReservedForReaderName { get; set; } = "";
+        public string ReservedNotice { get; set; } = "";
     }
 
 }
@@ -156,17 +207,24 @@ namespace ThuVienDAU.Circulation.LT03
         public string ReaderName { get; set; }
         public string ReaderType { get; set; }
         public string Barcode { get; set; }
+        public string RegistrationNumber { get; set; }
         public string TitleName { get; set; }
         public DateTime DueDate { get; set; }
         public int RenewCount { get; set; }
+        public string BorrowPurpose { get; set; } = "THONG_THUONG";
+        public string BorrowPurposeLabel { get; set; } = "Mượn thông thường";
+        public DateTime MaxNewDueDate { get; set; }
         public bool CanRenew { get; set; }
         public string BlockReason { get; set; }
+        public bool HasReservation { get; set; }
+        public string ReservationSummary { get; set; } = "";
     }
 
     public class RenewResult
     {
         public int DetailId { get; set; }
         public string Barcode { get; set; }
+        public string RegistrationNumber { get; set; }
         public string TitleName { get; set; }
         public string Channel { get; set; }
         public int NewRenewCount { get; set; }
@@ -205,6 +263,9 @@ namespace ThuVienDAU.Circulation.LT04
         public string DetailStatus { get; set; }
         public string ReturnCondition { get; set; }
         public string Note { get; set; }
+        public string BorrowPurpose { get; set; } = "THONG_THUONG";
+        public string BorrowPurposeLabel { get; set; } = "Mượn thông thường";
+        public string PurposeNote { get; set; } = "";
         public bool IsOverdue { get; set; }
         public int OverdueDays { get; set; }
     }
@@ -291,6 +352,7 @@ namespace ThuVienDAU.Circulation.VP01
         public string ReaderName { get; set; }
         public string ReaderType { get; set; }
         public string Barcode { get; set; }
+        public string RegistrationNumber { get; set; }
         public string TitleName { get; set; }
         public decimal BookPrice { get; set; }
         public bool HasBookPrice { get; set; }
@@ -344,6 +406,7 @@ namespace ThuVienDAU.Circulation.VP02
         public string Description { get; set; }
         public DateTime CreatedAt { get; set; }
         public string Barcode { get; set; }
+        public string RegistrationNumber { get; set; }
         public string TitleName { get; set; }
     }
 
@@ -411,14 +474,29 @@ namespace ThuVienDAU.Circulation.VP03
 
 }
 
+#nullable enable
 namespace ThuVienDAU.Circulation
 {
  public sealed record CirculationQuery(string Keyword = "", bool Flag = false);
- public sealed record BorrowCommand(int ReaderId, int[] CopyIds);
+ public sealed record BorrowCommand(int ReaderId, int[] CopyIds, string? Purpose = null, int? SemesterMonths = null, string? PurposeNote = null);
+ public sealed record ReserveStudyCommand(int ReaderId, int TitleId, int? SemesterMonths = null, string? PurposeNote = null, string? Purpose = null);
+ public sealed record ConfirmReservationLoanCommand(long ReservationId);
+ public sealed record CancelReservationCommand(long ReservationId, string? Reason = null);
  public sealed record ReturnCommand(List<LT02.ReturnItemInput> Items);
  public sealed record RenewCommand(int DetailId, DateTime NewDueDate, bool ConfirmedNoOtherRequest, string Reason);
  public sealed record StatisticsQuery(DateTime FromDate, DateTime ToDate);
  public sealed record ReceiptQuery(string Kind, int Id);
- public sealed record ReceiptDocument(string Title, string[] Lines);
+ public sealed record ReceiptMetaItem(string Label, string Value);
+ public sealed record ReceiptColumn(string Header, float Weight, bool AlignRight = false);
+ public sealed record ReceiptSlipData(
+     string DocumentTypeLabel,
+     string DocumentNumber,
+     ReceiptMetaItem[] Metadata,
+     ReceiptColumn[] Columns,
+     string[][] Rows,
+     string[] Footnotes,
+     string LeftSignerTitle,
+     string RightSignerTitle);
+ public sealed record ReceiptDocument(string Title, string[] Lines, ReceiptSlipData? Slip = null);
  public sealed record VisitCommand(string ReaderCode, string LockerKey = "", string Note = "", bool ConfirmedPhysicalHandover = false);
 }

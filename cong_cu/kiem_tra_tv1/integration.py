@@ -3,6 +3,7 @@ from pathlib import Path
 from datetime import datetime,timedelta,timezone
 import subprocess,socket,json,struct,time,shutil,os,sys,secrets,hashlib
 from concurrent.futures import ThreadPoolExecutor
+from holiday_checks import verify_holiday_calendar
 r=Path(__file__).resolve().parents[2];work=r/'.tooling'/('tv1-merge-fixture-'+str(time.time_ns()));work.mkdir(parents=True);data=work/'mysql-data';data.mkdir();bindir=work/'server-fixture';shutil.copytree(r/'server/bin/Release/net10.0',bindir,ignore=shutil.ignore_patterns('appsettings.local.json'))
 mysqlbin=Path(sys.argv[1]) if len(sys.argv)>1 else Path('C:/Program Files/MySQL/MySQL Server 8.0/bin');flags=subprocess.CREATE_NO_WINDOW
 logs=[];dbproc=None;server=None;accounts=[]
@@ -66,16 +67,21 @@ try:
  check(good('TV1_READER_REPORT',ranges|{'readerType':'SINH_VIEN'},manager,'reader report filter works')['totalReaders']==1,'report student filter count')
  bad('TV1_READER_REPORT',ranges,librarian,'librarian cannot access reader report')
  permission={'readerId':1,'canBorrow':False,'reason':'Fixture borrow lock'}
- for t,label in [(bm,'cataloger'),(admin,'admin'),(librarian,'librarian')]:bad('TV1_BORROW_PERMISSION',permission,t,label+' cannot lock borrowing')
- good('TV1_BORROW_PERMISSION',permission,manager,'manager locks borrowing')
+ for t,label in [(bm,'cataloger'),(admin,'admin'),(manager,'manager')]:bad('TV1_BORROW_PERMISSION',permission,t,label+' cannot lock borrowing')
+ good('TV1_BORROW_PERMISSION',permission,librarian,'librarian locks borrowing')
  check(sql('USE ThuVienDAU;SELECT DangHoatDong FROM TaiKhoan WHERE IdDocGia=1')=='1','borrow lock leaves reader login active')
- good('TV1_BORROW_PERMISSION',permission|{'canBorrow':True},manager,'manager unlocks borrowing')
- bad('TV1_BORROW_PERMISSION',permission|{'sessionId':manager},bm,'payload cannot impersonate manager frame token')
+ bad('TV1_BORROW_PERMISSION',permission|{'suspensionDays':99},librarian,'out-of-range suspensionDays rejected')
+ timed=good('TV1_BORROW_PERMISSION',permission|{'suspensionDays':14},librarian,'librarian locks borrowing with direct suspensionDays')
+ check(timed['borrowBlockedUntil'] is not None and sql('USE ThuVienDAU;SELECT KhoaDen IS NOT NULL FROM DocGia WHERE IdDocGia=1')=='1','suspensionDays persists KhoaDen')
+ sql('USE ThuVienDAU;UPDATE DocGia SET KhoaDen=NULL WHERE IdDocGia=1;')
+ good('TV1_BORROW_PERMISSION',permission|{'canBorrow':True},librarian,'librarian unlocks borrowing')
+ bad('TV1_BORROW_PERMISSION',permission|{'sessionId':librarian},bm,'payload cannot impersonate librarian frame token')
  target=next(a['id'] for a in accounts if a['role']=='DOC_GIA')
- good('AUTH_READER_STATUS',{'accountId':target,'isActive':False,'reason':'Fixture login lock'},bm,'cataloger locks reader login')
+ good('AUTH_READER_STATUS',{'accountId':target,'isActive':False,'reason':'Fixture login lock'},admin,'admin locks reader login')
  a=next(a for a in accounts if a['role']=='DOC_GIA');bad('AUTH_LOGIN',{'username':a['username'],'password':a['password']},None,'locked reader cannot log in')
  check(sql('USE ThuVienDAU;SELECT DuocMuon FROM DocGia WHERE IdDocGia=1')=='1','login lock does not change borrowing')
- good('AUTH_READER_STATUS',{'accountId':target,'isActive':True,'reason':'Fixture login unlock'},bm,'cataloger unlocks reader login')
+ good('AUTH_READER_STATUS',{'accountId':target,'isActive':True,'reason':'Fixture login unlock'},admin,'admin unlocks reader login')
+ bad('AUTH_READER_STATUS',{'accountId':target,'isActive':False,'reason':'Forbidden'},bm,'cataloger cannot lock reader login')
  bad('AUTH_READER_STATUS',{'accountId':target,'isActive':False,'reason':'Forbidden'},manager,'manager cannot lock reader login')
  good('TV2_DDC_LIST',{},bm,'real login session opens merged TV2 DDC')
  bad('TV2_DDC_LIST',{},reader,'reader cannot open TV2 catalog')
@@ -90,12 +96,37 @@ try:
  good('AUTH_LOGOUT',{},bm,'logout command works')
  bad('TV1_READER_SEARCH',{'query':'TEST'},bm,'logged out session cannot use TV1')
  bad('TV2_DDC_LIST',{},bm,'logged out session cannot use TV2')
+ reader=login('DOC_GIA')
+ reader_acc=next(a for a in accounts if a['role']=='DOC_GIA')
+ bad('AUTH_CHANGE_PASSWORD',{'currentPassword':'wrong-password','newPassword':'NewPassword123'},reader,'change password rejects wrong current password')
+ bad('AUTH_CHANGE_PASSWORD',{'currentPassword':reader_acc['password'],'newPassword':'short'},reader,'change password rejects short new password')
+ bad('AUTH_CHANGE_PASSWORD',{'currentPassword':reader_acc['password'],'newPassword':reader_acc['password']},reader,'change password rejects identical new password')
+ good('AUTH_CHANGE_PASSWORD',{'currentPassword':reader_acc['password'],'newPassword':'NewPassword123!'},reader,'reader self-service password change succeeds')
+ bad('AUTH_LOGIN',{'username':reader_acc['username'],'password':reader_acc['password']},None,'old password no longer logs in after change')
+ reader=good('AUTH_LOGIN',{'username':reader_acc['username'],'password':'NewPassword123!'},None,'new password logs in after self-service change')['sessionId']
+ reader_acc['password']='NewPassword123!'
+ check(sql("USE ThuVienDAU;SELECT COUNT(*) FROM NhatKy WHERE HanhDong='DOI_MAT_KHAU'")=='1','password change writes DOI_MAT_KHAU audit entry')
+ check(sql("USE ThuVienDAU;SELECT COUNT(*) FROM NhatKy WHERE HanhDong='DOI_MAT_KHAU' AND CAST(ChiTiet AS CHAR) LIKE '%NewPassword123!%'")=='0','password change audit omits plaintext password')
  sql(f"USE ThuVienDAU;INSERT INTO NhatKy(IdTaiKhoan,HanhDong,BangDuLieu,KhoaBanGhi,ChiTiet) SELECT {next(a['id'] for a in accounts if a['role']=='QUAN_TRI')},'TEST_LARGE','Test','0',JSON_OBJECT('value',REPEAT('x',3000)) FROM MucPhanLoaiDDC a CROSS JOIN MucPhanLoaiDDC b LIMIT 400;")
  oversized=request('TV1_AUDIT',ranges,admin);check(not oversized['success'] and '1 MiB' in oversized['error'],'oversized audit returns bounded actionable TCP error')
  sql("USE ThuVienDAU;DELETE FROM NhatKy WHERE HanhDong='TEST_LARGE'")
  fixture=work/'client-fixture.json';fixture.write_text(json.dumps({'port':pserver,'accounts':accounts}),'utf8')
  v=run(['dotnet','run','--project',r/'cong_cu/kiem_tra_tv1_client','--',fixture],cwd=r,env=os.environ.copy());print(v.stdout.decode('utf8',errors='replace'),flush=True);assert v.returncode==0,v.stderr.decode('utf8',errors='replace')
  check(True,'actual client service suite passes against same isolated server')
+ verify_holiday_calendar(request,sql,check,tokens,accounts,bindir)
+ previous_calendar=good('TV1_CONFIGURATION',{},manager,'read isolated calendar before restart check')
+ previous_values=json.loads(previous_calendar['json'])
+ saved_calendar=good('TV1_HOLIDAY_SAVE',{'dates':['2027-01-01'],'confirmed':True,'revision':previous_calendar['revision']},manager,'save calendar before server restart')
+ server.kill();server.wait(timeout=10)
+ server=subprocess.Popen(['dotnet',str(bindir/'ThuVienDAU.Server.dll'),'--port',str(pserver)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=flags)
+ for _ in range(80):
+  try:request('PING');break
+  except OSError:time.sleep(.1)
+ else:raise RuntimeError('TCP server restart timeout')
+ manager=login('QUAN_LY_THU_VIEN')
+ after_restart=good('TV1_CONFIGURATION',{},manager,'read calendar after actual server restart')
+ check(after_restart==saved_calendar,'server restart retains saved calendar and revision')
+ good('TV1_HOLIDAY_SAVE',{'dates':previous_values['NgayLeTetMienPhat'],'confirmed':previous_values['DaXacNhanLichMienPhat'],'revision':after_restart['revision']},manager,'restore isolated calendar after restart check')
  (r/'kiem_tra/TV1_Merge_TCP.txt').write_text('25/11/2026 - TV1 merge with main; isolated synthetic MySQL/TCP only\n'+'\n'.join(logs)+'\n','utf8')
  print(f'PASS {len(logs)} server checks; fixture={work.name}',flush=True)
 finally:

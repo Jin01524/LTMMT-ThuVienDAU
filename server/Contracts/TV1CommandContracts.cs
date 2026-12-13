@@ -1,12 +1,13 @@
 namespace ThuVienDAU.Models;
 public sealed record ReaderQuery(string Query);
-public sealed record BorrowPermissionCommand(int ReaderId, bool CanBorrow, string Reason);
+public sealed record BorrowPermissionCommand(int ReaderId, bool CanBorrow, string Reason, int? SuspensionDays = null);
+public sealed record ReaderUpdateCommand(int ReaderId, string Name, string ReaderType, int? FacultyId, string? MajorCode, string ProfileStatus, bool CanBorrow, string? Reason, int? SuspensionDays = null);
 public sealed record AuditQuery(DateTime From, DateTime To);
 public sealed record ReaderReportQuery(string? ReaderType, string? Faculty, string? Major, DateTime From, DateTime To);
-public sealed record ReaderImportRow(int RowNumber, string? MaSinhVien, string? MaGiangVien, string? HoTen, string? LoaiDocGia, string? MaKhoa, string? MaNganh, string? KhoaHoc, string? TrangThaiHocTap, string? ThuDienTu);
+public sealed record ReaderImportRow(int RowNumber, string? MaSinhVien, string? MaGiangVien, string? HoTen, string? LoaiDocGia, string? MaKhoa, string? MaNganh, string? KhoaHoc, string? TrangThaiHocTap, string? ThuDienTu, string? NgaySinh = null);
 public sealed record ReaderImportCommand(string BatchId, ReaderImportRow[] Rows);
-public sealed record ReaderImportRowResult(int RowNumber, string SchoolCode, string Action, string? Error);
-public sealed record ReaderImportResult(string BatchId, int TotalRows, int ValidRows, int ErrorRows, int CreatedRows, int UpdatedRows, bool Committed, ReaderImportRowResult[] Results);
+public sealed record ReaderImportRowResult(int RowNumber, string SchoolCode, string Action, string? Error, string? AccountAction = null);
+public sealed record ReaderImportResult(string BatchId, int TotalRows, int ValidRows, int ErrorRows, int CreatedRows, int UpdatedRows, bool Committed, ReaderImportRowResult[] Results, int CreatedAccounts = 0);
 public sealed record BackupInfo(string BackupId, DateTime CreatedAtUtc, long SizeBytes, int AttachmentCount, string Database);
 public sealed record BackupListResult(string Database, IReadOnlyList<BackupInfo> Backups);
 public sealed record RestoreBackupRequest(string BackupId, string Confirmation);

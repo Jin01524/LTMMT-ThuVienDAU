@@ -51,8 +51,11 @@ dotnet build ThuVienDAU.sln -c Release --no-restore
 dotnet run --project cong_cu/kiem_tra_tcp -- .
 dotnet run --project cong_cu/kiem_tra_ui -c Release
 dotnet run --project cong_cu/kiem_tra_ui -c Release -- --smoke
+dotnet run --project cong_cu/kiem_tra_ui -c Release -- --workspace
 ```
 
 Chương trình `kiem_tra_ui` là công cụ kiểm thử riêng; production Program không có đường tắt xác thực hay tài khoản giả.
 
 Cửa sổ đăng nhập dùng tiêu đề “WELCOME TO THƯ VIỆN DAU”, lời giới thiệu và logo do người dùng cung cấp. Nút Đăng nhập căn thẳng và rộng bằng hai ô nhập. Kiểm tra bố cục riêng: `dotnet run --project cong_cu/kiem_tra_ui -c Release -- --login`, tại 1220×740, 1120×700 và 960×640.
+
+Bổ sung ngày 10/12/2026: thanh tiêu đề có nút Làm mới dùng chung (`F5`, giữ bộ lọc hiện tại, hỏi xác nhận trước khi bỏ dữ liệu nháp) và màn hình Hồ sơ độc giả hỗ trợ nháy đúp / chuột phải / `Ctrl+C` / `Ctrl+Shift+C` để sao chép nhanh. Báo cáo kiểm thử tại `kiem_tra/Lam_moi_va_sao_chep_doc_gia_2026_12_10.txt`.

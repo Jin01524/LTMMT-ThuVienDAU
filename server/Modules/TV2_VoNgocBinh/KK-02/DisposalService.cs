@@ -3,7 +3,7 @@ internal static class DisposalService
 {
     internal static async Task<TableResult> List(CatalogStore s,CatalogQuery q,CancellationToken ct)
     {
-        var term=WorkRules.Like(q);return WorkRules.Table(await s.Rows("SELECT t.IdThanhLy,t.IdBanTaiLieu,b.MaVach,t.IdKiemKe,t.LyDo,t.TrangThai,t.IdNguoiDeNghi,t.IdNguoiXuLy,t.ThoiDiemXuLy FROM ThanhLy t JOIN BanTaiLieu b USING(IdBanTaiLieu) WHERE b.MaVach LIKE @q ESCAPE '!' OR t.LyDo LIKE @q ESCAPE '!' ORDER BY t.IdThanhLy DESC LIMIT 100 OFFSET @off",ct,("q",term),("off",q.Offset)),"IdThanhLy","IdBanTaiLieu","MaVach","IdKiemKe","LyDo","TrangThai","IdNguoiDeNghi","IdNguoiXuLy","ThoiDiemXuLy");
+        var term=WorkRules.Like(q);return WorkRules.Table(await s.Rows("SELECT t.IdThanhLy,t.IdBanTaiLieu,b.SoDangKyCaBiet,t.IdKiemKe,t.LyDo,t.TrangThai,t.IdNguoiDeNghi,t.IdNguoiXuLy,t.ThoiDiemXuLy FROM ThanhLy t JOIN BanTaiLieu b USING(IdBanTaiLieu) WHERE b.SoDangKyCaBiet LIKE @q ESCAPE '!' OR b.MaVach LIKE @q ESCAPE '!' OR t.LyDo LIKE @q ESCAPE '!' ORDER BY t.IdThanhLy ASC LIMIT 100 OFFSET @off",ct,("q",term),("off",q.Offset)),"IdThanhLy","IdBanTaiLieu","SoDangKyCaBiet","IdKiemKe","LyDo","TrangThai","IdNguoiDeNghi","IdNguoiXuLy","ThoiDiemXuLy");
     }
     private static async Task CheckCopy(CatalogStore s,int id,CancellationToken ct)
     {

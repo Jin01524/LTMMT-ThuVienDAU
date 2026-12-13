@@ -10,17 +10,79 @@ internal sealed class HomePage : StyledForm
     protected override void ConfigureWorkspace()
     {
         var role=session?.Role??"DOC_GIA";
-        var routes=role switch{"THU_THU"=>new[]{"borrow","return","room"},"BIEN_MUC"=>["titles","marc","inventory"],"QUAN_LY_THU_VIEN"=>["import","disposal","circulation-report"],"QUAN_TRI"=>["provision","backup","audit"],_=>["feedback","help"]};
-        var heading=Ui.Label("Chào bạn, bắt đầu từ đâu?",28,true,42);
-        var date=Ui.Label($"{DateTime.Today:dddd · dd/MM/yyyy}",12,false,35);date.TextAlign=ContentAlignment.MiddleRight;
-        var welcome=Ui.Stack(Ui.Label("MỘT NGÀY LÀM VIỆC RÕ RÀNG",11),new UiColumns(heading,date){FirstFraction=.74f},Ui.Label("Các công việc phù hợp với vai trò "+UiText.Display(role).ToLowerInvariant()+".",14));welcome.Gap=4;
-        var descriptions=new Dictionary<string,string>{{"borrow","Định danh thẻ trường, quét sách và lập phiếu."},{"return","Ghi nhận sách trả và kiểm tra tình trạng."},{"room","Nhận thẻ, giao chìa khóa và xác nhận lượt ra."},{"titles","Tìm nhan đề hoặc bổ sung hồ sơ tài liệu."},{"marc","Nhập thông tin thư mục và kiểm tra biểu ghi."},{"inventory","Lập đợt, bắt đầu kiểm, đối chiếu rồi chốt."},{"import","Kiểm tra danh sách trường trước khi nhập."},{"disposal","Xem các đề nghị đang chờ xét duyệt."},{"circulation-report","Xem dữ liệu và xuất báo cáo theo thời gian."},{"provision","Cấp vai trò và đăng nhập theo quyền quản trị."},{"backup","Lưu bản sao và phục hồi có xác nhận."},{"audit","Tra lại người thực hiện và nội dung thay đổi."},{"feedback","Gửi góp ý hoặc đề xuất bổ sung tài liệu."},{"help","Xem hướng dẫn từng bước."}};
-        var shortcuts=routes.Select(id=>
+        var routes=role switch
         {
-            var card=Ui.Card(WorkspaceRoutes.Get(id).Title,Ui.Label(descriptions[id],13,false,50));card.Cursor=Cursors.Hand;card.Click+=(_,_)=>navigate(id);foreach(var child in UiTheme.Descendants(card))child.Click+=(_,_)=>navigate(id);return (Control)card;
+            "THU_THU"=>new[]{"borrow","return","room"},
+            "BIEN_MUC"=>["titles","marc","inventory"],
+            "QUAN_LY_THU_VIEN"=>["import","disposal","circulation-report"],
+            "QUAN_TRI"=>["provision","backup","audit"],
+            _=>["feedback","connection"]
+        };
+        var descriptions=new Dictionary<string,string>
+        {
+            {"borrow","Quét thẻ trường, kiểm tra hạn mức và lập phiếu mượn."},
+            {"return","Ghi nhận trả tài liệu và xác nhận tình trạng bản sách."},
+            {"room","Đăng ký lượt vào phòng đọc và xác nhận hoàn trả khóa."},
+            {"titles","Tra cứu, thêm mới và cập nhật hồ sơ đầu tài liệu."},
+            {"marc","Biên tập biểu ghi MARC21 và chỉ số phân loại."},
+            {"inventory","Lập đợt kiểm kê kho, đối chiếu bản sách và chốt sổ."},
+            {"import","Đối chiếu và nhập danh sách độc giả từ tệp CSV/XLSX."},
+            {"disposal","Xem xét và phê duyệt đề nghị thanh lý tài liệu."},
+            {"circulation-report","Tổng hợp số liệu mượn trả, quá hạn và lượt đọc."},
+            {"provision","Tạo tài khoản cán bộ và phân quyền theo vai trò nghiệp vụ."},
+            {"backup","Thực hiện sao lưu cơ sở dữ liệu và phục hồi từ bản lưu."},
+            {"audit","Tra cứu lịch sử thao tác hệ thống theo thời gian và tài khoản."},
+            {"feedback","Gửi phản hồi dịch vụ thư viện hoặc đề xuất bổ sung tài liệu."},
+            {"connection","Kiểm tra trạng thái kết nối tới máy chủ và cơ sở dữ liệu."}
+        };
+
+        var accountText=session is null?"Chưa đăng nhập":$"{session.DisplayName} ({session.Username})";
+        var sessionCard=Ui.Card("Thông tin phiên làm việc",new UiColumns(
+            SummaryItem("Tài khoản",accountText),
+            SummaryItem("Vai trò",UiText.Display(role)),
+            SummaryItem("Ngày làm việc",$"{DateTime.Today:dd/MM/yyyy}"))
+        {StackBelow=620});
+
+        var shortcuts=routes.Select((id,index)=>
+        {
+            var route=WorkspaceRoutes.Get(id);
+            var desc=Ui.Label(descriptions[id],13,false,46);
+            desc.ForeColor=UiTheme.Muted;
+            var open=Ui.Button("Mở chức năng",()=>navigate(id),index==0);
+            var body=Ui.Stack(desc,Ui.Actions(open));
+            body.Gap=10;
+            var card=Ui.Card(route.Title,body);
+            card.Cursor=Cursors.Hand;
+            card.Click+=(_,_)=>navigate(id);
+            desc.Click+=(_,_)=>navigate(id);
+            foreach(var heading in UiTheme.Descendants(card).OfType<Label>())heading.Click+=(_,_)=>navigate(id);
+            return (Control)card;
         }).ToArray();
-        var attention=Ui.Card("Việc cần chú ý",Ui.Stack(Ui.Label("Kiểm tra đúng hồ sơ và điều kiện trước khi lưu",14,true),Ui.Label("Số liệu và điều kiện nghiệp vụ được lấy từ máy chủ trong từng chức năng.",12),Ui.Actions(Ui.Button("Hướng dẫn sử dụng",()=>navigate("help")))));
-        Ui.Page(this,"",Ui.Stack(welcome,new UiColumns(shortcuts),attention,Ui.Note("Lịch phục vụ: thứ Hai–thứ Sáu 07:30–11:30, 13:30–17:00; thứ Bảy 07:30–11:30. Ngừng làm thủ tục mượn 15 phút trước khi kết thúc mỗi buổi.")),Ui.Footer("Chọn một công việc để bắt đầu."));
+
+        var quickSection=Ui.Stack(SectionTitle("Tác vụ trọng tâm"),new UiColumns(shortcuts){StackBelow=680});
+        quickSection.Gap=10;
+
+        var pageStack=Ui.Stack(sessionCard,quickSection);
+        pageStack.Gap=14;
+        Ui.Page(this,"",pageStack);
+    }
+
+    private static Label SectionTitle(string text)
+    {
+        var label=Ui.Label(text,16,true,26);
+        label.ForeColor=UiTheme.Text;
+        return label;
+    }
+
+    private static Control SummaryItem(string captionText,string valueText)
+    {
+        var caption=Ui.Label(captionText,11,false,18);
+        caption.ForeColor=UiTheme.Muted;
+        var value=Ui.Label(valueText,14,true,26);
+        value.AutoEllipsis=true;
+        var stack=Ui.Stack(caption,value);
+        stack.Gap=2;
+        return stack;
     }
 }
 internal sealed class HelpPage : StyledForm
@@ -30,6 +92,6 @@ internal sealed class HelpPage : StyledForm
 internal sealed class ConnectionPage(Action check) : StyledForm
 {
     private readonly Button checkButton=Ui.Button("Kiểm tra kết nối",check,true);
-    public void SetBusy(bool value){checkButton.Enabled=!value;}
-    protected override void ConfigureWorkspace()=>Ui.Page(this,"Kiểm tra kết nối tới máy chủ thư viện và cơ sở dữ liệu.",Ui.Stack(Ui.Card("Trạng thái hệ thống",Ui.Stack(Ui.Label("Máy trạm → Máy chủ thư viện → Cơ sở dữ liệu",17,true,36),Ui.Note("Bấm kiểm tra để gửi yêu cầu thực tế. Kết quả hiện ở thanh trạng thái và hộp thông báo."),Ui.Actions(checkButton))),Ui.Note("Khi chưa xác nhận kết quả một giao dịch, tra lịch sử trước khi lập lại phiếu.","warn")),Ui.Footer("Thông tin máy chủ được quản trị cấu hình trên máy trạm."));
+    public void SetBusy(bool value){checkButton.Enabled=!value;UseWaitCursor=value;}
+    protected override void ConfigureWorkspace()=>Ui.Page(this,"",Ui.Stack(Ui.Card("Trạng thái hệ thống",Ui.Stack(Ui.Label("Máy trạm → Máy chủ thư viện → Cơ sở dữ liệu",17,true,36),Ui.Actions(checkButton)))),Ui.Footer(""));
 }

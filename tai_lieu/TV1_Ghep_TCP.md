@@ -53,6 +53,7 @@ Payload/SessionToken dùng cùng frame 1 MiB hiện hành.
 | TV1_READER_SEARCH | ReaderQuery | QUAN_TRI, QUAN_LY_THU_VIEN, BIEN_MUC, THU_THU |
 | TV1_BORROW_PERMISSION | BorrowPermissionCommand | Chỉ QUAN_LY_THU_VIEN |
 | TV1_CONFIGURATION | rỗng | Vai trò cán bộ thư viện ở trên |
+| TV1_HOLIDAY_SAVE | `dates` (yyyy-MM-dd), `confirmed`, `revision` lấy từ cấu hình hiện tại | Quản trị / Quản lý thư viện |
 | TV1_AUDIT | AuditQuery, khoảng [From,To) | QUAN_TRI, QUAN_LY_THU_VIEN |
 | TV1_READER_REPORT | ReaderReportQuery | QUAN_TRI, QUAN_LY_THU_VIEN |
 | TV1_READER_IMPORT_PREVIEW / TV1_READER_IMPORT_COMMIT | ReaderImportCommand | QUAN_LY_THU_VIEN |

@@ -24,7 +24,7 @@ namespace ThuVienDAU.Circulation.PH01
         private readonly TextBox _txtSearch = new TextBox { Width = 190 };
         private readonly ComboBox _cboFilterType = new ComboBox { Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly ComboBox _cboFilterStatus = new ComboBox { Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
-        private readonly Button _btnLoad = new Button { Text = "Tải danh sách", Width = 115 };
+        private readonly Button _btnLoad = new Button { Text = "Tìm kiếm", Width = 115 };
 
         private readonly DataGridView _grid = new DataGridView
         {
@@ -38,12 +38,14 @@ namespace ThuVienDAU.Circulation.PH01
         private readonly ComboBox _cboProcessStatus = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly TextBox _txtReply = new TextBox { Width = 420 };
         private readonly Button _btnProcess = new Button { Text = "Cập nhật xử lý (Thủ thư/QL)", Width = 200, Height = 32, Enabled = false };
+        private readonly ThuVienDAU.Presentation.UiGridPager _pager;
 
         private List<FeedbackItem> _items = new List<FeedbackItem>();
 
         public FeedbackForm(ThuVienDAU.Models.SessionInfo session)
         {
             _service = new FeedbackService(session);
+            _pager = ThuVienDAU.Presentation.UiGridPager.Attach(_grid, 280);
             Text = "PH-01 · Góp ý, đánh giá và đề xuất sách (TV03 - Trần Mỹ Nhung)";
             Size = new Size(1080, 640);
             StartPosition = FormStartPosition.CenterParent;
@@ -132,7 +134,8 @@ namespace ThuVienDAU.Circulation.PH01
             root.Controls.Add(grpList, 0, 1);
             root.Controls.Add(grpProcess, 0, 2);
             Controls.Add(root);
-            if(session.Role == "DOC_GIA") { _btnProcess.Visible=false; _txtReaderCode.Text="Theo tài khoản đăng nhập"; _txtReaderCode.ReadOnly=true; }
+            if(session.Role == "DOC_GIA") { grpProcess.Visible=false; _btnProcess.Visible=false; _txtReaderCode.Text="Theo tài khoản đăng nhập"; _txtReaderCode.ReadOnly=true; }
+            else if(session.Role == "QUAN_LY_THU_VIEN") { grpSend.Visible=false; grpProcess.Visible=false; _btnSubmit.Visible=false; _btnProcess.Visible=false; }
 
             _cboType.SelectedIndexChanged += (s, e) =>
             {
@@ -145,11 +148,12 @@ namespace ThuVienDAU.Circulation.PH01
             _cboFilterStatus.SelectedIndexChanged += async (s, e) => await LoadDataAsync();
             _grid.SelectionChanged += (s, e) =>
             {
-                _btnProcess.Enabled = _grid.CurrentRow != null && _grid.CurrentRow.Index >= 0 && _grid.CurrentRow.Index < _items.Count;
+                _btnProcess.Enabled = _grid.CurrentRow?.Tag is FeedbackItem;
             };
             _btnProcess.Click += async (s, e) => await ProcessSelectedAsync();
 
             Load += async (s, e) => await LoadDataAsync();
+            ConfigureRefresh(() => LoadDataAsync(keepPage: true));
         }
 
         private async Task SubmitNewFeedbackAsync()
@@ -175,11 +179,14 @@ namespace ThuVienDAU.Circulation.PH01
                     ? "\n(Lưu ý: Đề xuất bổ sung sách đã được ghi nhận cho bộ phận bổ sung, không phải phiếu đặt trước mượn sách)."
                     : "";
 
-                UiDialog.Show(this, $"Đã gửi phản hồi #{newId} thành công!" + extra, "Hoàn tất gửi PH-01", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiDialog.Show(this, $"Đã gửi phản hồi #{newId} thành công!" + extra, "Hoàn tất gửi phản hồi", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 _txtSubject.Clear();
                 _txtContent.Clear();
                 _numTitleId.Value = 0;
+                _numRating.Value = 5;
+                _cboType.SelectedIndex = 0;
+                if (!_txtReaderCode.ReadOnly) _txtReaderCode.Clear();
                 await LoadDataAsync();
             }
             catch (Exception ex)
@@ -192,7 +199,7 @@ namespace ThuVienDAU.Circulation.PH01
             }
         }
 
-        private async Task LoadDataAsync()
+        private async Task LoadDataAsync(bool keepPage = false)
         {
             try
             {
@@ -201,30 +208,35 @@ namespace ThuVienDAU.Circulation.PH01
                 string statusF = _cboFilterStatus.SelectedItem?.ToString() ?? "TAT_CA";
 
                 _items = await _service.SearchFeedbacksAsync(_txtSearch.Text, typeF, statusF);
-                _grid.Rows.Clear();
-
-                foreach (var x in _items)
+                _pager.SetManual(_items.Count, (offset, count) =>
                 {
-                    string titleCol = x.TitleId.HasValue ? $"[#{x.TitleId.Value}] {x.TitleName} — {x.Subject}" : x.Subject;
-                    string ratingCol = x.Rating.HasValue ? $"{x.Rating.Value} ★" : "—";
+                    _grid.Rows.Clear();
+                    for (int i = 0; i < count; i++)
+                    {
+                        var x = _items[offset + i];
+                        string titleCol = x.TitleId.HasValue ? $"[#{x.TitleId.Value}] {x.TitleName} — {x.Subject}" : x.Subject;
+                        string ratingCol = x.Rating.HasValue ? $"{x.Rating.Value} ★" : "—";
 
-                    int idx = _grid.Rows.Add(
-                        $"#{x.FeedbackId}",
-                        $"{x.ReaderName} ({x.ReaderCode})",
-                        x.FeedbackType,
-                        titleCol,
-                        ratingCol,
-                        x.Content,
-                        x.Status,
-                        x.StaffReply);
+                        int idx = _grid.Rows.Add(
+                            $"#{x.FeedbackId}",
+                            $"{x.ReaderName} ({x.ReaderCode})",
+                            x.FeedbackType,
+                            titleCol,
+                            ratingCol,
+                            x.Content,
+                            x.Status,
+                            x.StaffReply);
+                        _grid.Rows[idx].Tag = x;
 
-                    if (x.Status == "MOI")
-                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkBlue;
-                    else if (x.Status == "TU_CHOI")
-                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Firebrick;
-                    else
-                        _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkGreen;
-                }
+                        if (x.Status == "MOI")
+                            _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkBlue;
+                        else if (x.Status == "TU_CHOI")
+                            _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.Firebrick;
+                        else
+                            _grid.Rows[idx].DefaultCellStyle.ForeColor = Color.DarkGreen;
+                    }
+                    _btnProcess.Enabled = _grid.CurrentRow?.Tag is FeedbackItem;
+                }, resetPage: !keepPage);
             }
             catch (Exception ex)
             {
@@ -238,8 +250,7 @@ namespace ThuVienDAU.Circulation.PH01
 
         private async Task ProcessSelectedAsync()
         {
-            if (_grid.CurrentRow == null || _grid.CurrentRow.Index < 0 || _grid.CurrentRow.Index >= _items.Count) return;
-            var selected = _items[_grid.CurrentRow.Index];
+            if (_grid.CurrentRow?.Tag is not FeedbackItem selected) return;
 
             try
             {

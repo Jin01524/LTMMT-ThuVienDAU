@@ -18,11 +18,15 @@
       "SoNgayMuon": 15,
       "MucPhatNgay": 0
     },
+    "HocTapNghienCuu": {
+      "ThoiHanMacDinhThang": 4,
+      "ThoiHanToiDaThang": 5
+    },
     "SoPhutNgungTruocDongCua": 15
   },
   "NgayLeTetMienPhat": [],
   "DaXacNhanLichMienPhat": false,
-  "SoCuonDocTaiCho": 2,
+  "SoCuonDocTaiCho": null,
   "BoiThuong": {
     "HeSoGiaBia": 2,
     "PhiKyThuatDenSach": 20000
@@ -69,6 +73,8 @@
   },
   "GiaHan": {
     "ChonHanMoiTaiQuay": true,
-    "XacNhanKhongCoNguoiKhacDangKy": true
+    "XacNhanKhongCoNguoiKhacDangKy": true,
+    "ToiDaNgayMuonThuong": 10,
+    "ToiDaThangMuonHoc": 5
   }
 }

@@ -25,6 +25,7 @@
     <EmbeddedResource Include="Presentation/Assets/Roboto-Regular.ttf" LogicalName="ThuVienDAU.Assets.Roboto-Regular.ttf" />
     <EmbeddedResource Include="Presentation/Assets/Roboto-Bold.ttf" LogicalName="ThuVienDAU.Assets.Roboto-Bold.ttf" />
     <EmbeddedResource Include="Presentation/Assets/logo-dau.png" LogicalName="ThuVienDAU.Assets.logo-dau.png" />
+    <EmbeddedResource Include="Presentation/Assets/refresh.png" LogicalName="ThuVienDAU.Assets.refresh.png" />
     <None Update="Presentation/Assets/OFL-Roboto.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

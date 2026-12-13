@@ -1,6 +1,8 @@
 25/11/2026 - model roundtrip, real barcode image decode, form construction/render only; no manual UI or hardware claim
 PASS MARC editor preserves field/subfield order, repeats, blank indicators and fixed spaces
 PASS MARC editor rejects ambiguous noncontiguous groups
+PASS MARC importer parses BOM+ISO2709 UTF-8 file, normalizes # indicators, preserves repeats, and passes MarcEditorCodec
+PASS MARC importer parses mnemonic =LDR/.mrk format and ensures 005
 PASS printed barcode decodes exactly: TV2-BC01
 PASS printed barcode decodes exactly: abc-0123456789
 PASS printed barcode decodes exactly: CODE !@$%

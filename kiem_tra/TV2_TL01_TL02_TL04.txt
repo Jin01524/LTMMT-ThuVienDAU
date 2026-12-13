@@ -1,4 +1,4 @@
-25/11/2026 - isolated temporary MySQL and copied server build; synthetic data only. No production config/data modified.
+13/12/2026 - isolated temporary MySQL and copied server build; synthetic data only. No production config/data modified.
 PASS unauthenticated catalog denied
 PASS forged session denied
 PASS 40 seeded DDC loaded without altering pending status
@@ -56,6 +56,8 @@ PASS TL04 staff copy search
 PASS TL04 open loan blocks edits even if stock status is inconsistent
 PASS TL04 handoff exposes open loan for circulation recheck
 PASS TL04 librarian may read exact barcode for circulation
+PASS librarian may search title and copy lists view-only
+PASS TL02 librarian cannot edit or add titles
 PASS TL04 librarian cannot write or browse catalog locations
 PASS TL04 cannot reactivate a disposed copy
 PASS TL04 only committed location/copy writes are audited

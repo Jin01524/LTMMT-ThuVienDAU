@@ -1,0 +1,72 @@
+CẤU HÌNH NGÀY LỄ/TẾT MIỄN PHẠT – 10/12/2026
+
+1. Cách sử dụng
+
+Đăng nhập Quản lý thư viện (hoặc Quản trị), mở:
+Quản trị → Cấu hình thư viện → Ngày lễ/Tết miễn phạt.
+
+- Chọn Từ ngày / Đến ngày rồi bấm Thêm khoảng ngày. Chọn cùng ngày để thêm một ngày.
+- Chọn các dòng rồi Xóa ngày đã chọn nếu cần. Không thêm trùng một ngày.
+- Kiểm tra danh sách, đánh dấu xác nhận và bấm Lưu cấu hình ở thanh cố định.
+- Có thể lưu chưa xác nhận để soạn lịch; trạng thái này chưa cho chốt phạt sinh viên.
+- Tải lại lịch lấy bản từ server; nếu đang sửa, chương trình hỏi trước khi bỏ thay đổi.
+
+Nhập ngày nghỉ thực tế từng năm, bao gồm ngày nghỉ bù nếu trường quy định.
+Chương trình không tự suy đoán lịch Tết và không tự miễn Thứ Bảy/Chủ nhật.
+Không nhập sẵn ngày giả vào cấu hình sử dụng thật.
+
+2. Hành vi đã triển khai
+
+- Lưu lịch qua TCP, chỉ Quản lý thư viện/Quản trị được sửa; các vai trò khác bị từ chối ở server.
+- Lưu vào Cau_hinh_du_an.json cạnh server, giữ nguyên các cấu hình khác và ghi nhật ký.
+- Hai client cùng sửa: yêu cầu cũ bị từ chối, cần tải lại để tránh ghi đè.
+- Áp dụng ở yêu cầu tính phạt tiếp theo; mỗi yêu cầu dùng một bản lịch thống nhất.
+- Không cần khởi động lại server. Sau khi khởi động lại, lịch đã lưu vẫn còn.
+- Quá hạn 5 ngày, có 2 ngày miễn trong khoảng quá hạn: (5 − 2) × 2.000 = 6.000 đồng/cuốn.
+- Số tiền trên phiếu đã lập không bị sửa khi thay đổi lịch sau đó.
+- Cán bộ/giảng viên quá hạn vẫn lập thông báo đơn vị, không phạt tiền theo ngày.
+- Cơ chế lịch mở cửa hiện có cũng dùng lịch đã xác nhận để chặn mượn/trả trong ngày lễ/Tết.
+
+Không thay đổi phân quyền mượn–trả/vi phạm khác trong lần bổ sung lịch này.
+
+3. Kết quả kiểm thử
+
+Build Release: đạt, 0 cảnh báo và 0 lỗi.
+
+- TV1 production TCP/MySQL: 71 kiểm tra server đạt, gồm kiểm tra lịch mới và khởi động lại.
+- Dịch vụ client thật/parser: 34 kiểm tra đạt, gồm lưu lịch qua TCP.
+- Hồi quy TV3: 188 kiểm tra đạt (mượn, trả, gia hạn, phạt, thu tiền, phòng đọc...).
+- Tương tác WinForms lịch: 8 kiểm tra đạt (tải, thêm khoảng, chống trùng, xóa,
+  lưu nháp, xác nhận, tải lại, bố cục và không đưa nút lịch sang trang nhật ký).
+- Menu theo vai trò: 24 kiểm tra đạt.
+
+Các số trên là số kiểm tra của từng bộ, không phải số workflow duy nhất.
+
+Kiểm thêm: ngày không hợp lệ/null/trùng/vượt giới hạn; không có token; sai vai trò;
+không có revision; hai người lưu đồng thời; ngày năm nhuận và ngày khác năm;
+chưa xác nhận không lập phạt sinh viên; không tự miễn cuối tuần; giữ phiếu cũ;
+lỗi ghi nhật ký/CSDL không làm đổi lịch; giữ các mục cấu hình khác.
+
+Toàn bộ dữ liệu nghiệp vụ thử thuộc MySQL/cổng TCP riêng trong .tooling;
+không nhập dữ liệu thử vào CSDL thư viện thật. Tiến trình fixture đã dừng.
+Kiểm UI dùng dữ liệu giả lập qua TCP; chưa kiểm LAN nhiều máy hay mọi màn hình thủ công.
+Đã xem ảnh giao diện ở 1366×768 và 1120×700.
+
+Bằng chứng:
+.tooling/holiday-calendar-20261210/integration.log
+.tooling/holiday-calendar-20261210/tv3-regression.log
+.tooling/holiday-calendar-20261210/ui-interaction.log
+.tooling/holiday-calendar-20261210/ui/settings-1366.png
+.tooling/holiday-calendar-20261210/ui/settings-1120.png
+
+4. Bản chạy đã cập nhật
+
+Server:
+artifacts/server-khoi-chay/ban-cap-nhat/win-x64/ThuVienDAU.ServerLauncher.exe
+
+Client:
+artifacts/client-cap-nhat/win-x64/ThuVienDAU.exe
+
+Cần mở cả hai bản mới để dùng chức năng lưu. Giữ nguyên toàn bộ thư mục kèm exe.
+Cấu hình kết nối và lịch hiện có trong hai thư mục phát hành được bảo toàn khi cập nhật.
+Chưa commit/push Git trong lần này.

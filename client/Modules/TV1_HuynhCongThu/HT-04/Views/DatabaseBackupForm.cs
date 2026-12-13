@@ -19,6 +19,7 @@ public sealed partial class DatabaseBackupForm : StyledForm
         this.service = service;
         this.sessionContext = sessionContext;
         InitializeUi();
+        ConfigureRefresh(LoadBackupsAsync);
     }
 
     private void InitializeUi()

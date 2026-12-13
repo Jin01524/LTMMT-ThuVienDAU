@@ -14,7 +14,7 @@ public sealed partial class CirculationService
             COALESCE((SELECT JSON_UNQUOTE(n.ChiTiet->'$.after.note') FROM NhatKy n WHERE n.BangDuLieu='LuotVaoPhongDoc' AND n.KhoaBanGhi=CAST(l.IdLuotDoc AS CHAR) AND n.HanhDong='VAO_PHONG_DOC' ORDER BY n.IdNhatKy DESC LIMIT 1),'') Note
             FROM LuotVaoPhongDoc l JOIN DocGia d USING(IdDocGia)
             WHERE (l.ThoiDiemVao>=@from AND l.ThoiDiemVao<@to OR l.ThoiDiemRa IS NULL)
-            AND (@inside=0 OR l.ThoiDiemRa IS NULL) AND (d.MaDinhDanhTruong LIKE @term ESCAPE '!' OR d.HoTen LIKE @term ESCAPE '!') ORDER BY l.IdLuotDoc DESC LIMIT 100
+            AND (@inside=0 OR l.ThoiDiemRa IS NULL) AND (d.MaDinhDanhTruong LIKE @term ESCAPE '!' OR d.HoTen LIKE @term ESCAPE '!') ORDER BY l.IdLuotDoc ASC LIMIT 1000
             """, ct, ("from", Now.Date), ("to", Now.Date.AddDays(1)), ("inside", q.Flag), ("term", Term(q.Keyword))));
     private async Task<CheckInOutResult> ScanVisit(CatalogStore s, VisitCommand q, int actor, CancellationToken ct)
     {
@@ -52,7 +52,7 @@ public sealed partial class CirculationService
             await s.Audit(actor, "VAO_PHONG_DOC", "LuotVaoPhongDoc", id.ToString(), null, new { LockerKey = key, q.Note }, ct); action = "CHECK_IN";
         }
         return new() { VisitId = id, ActionType = action, ReaderCode = reader["MaDinhDanhTruong"]!.ToString(), ReaderName = reader["HoTen"]!.ToString(), ReaderType = reader["LoaiDocGia"]!.ToString(), Timestamp = now, LockerKey = key,
-            ReminderMessage = action == "CHECK_IN" ? "Giữ thẻ trường tại quầy; giao chìa khóa tủ nếu có. Bạn đọc lấy tối đa 02 cuốn/lần và tự xếp lại đúng vị trí." : "Xác nhận nhận lại chìa khóa tủ nếu có và trả thẻ trường cho độc giả trước khi hoàn tất." };
+            ReminderMessage = action == "CHECK_IN" ? "Độc giả đọc tại chỗ tự do không giới hạn số cuốn; vui lòng xếp lại tài liệu đúng vị trí trước khi ra về." : "Đã ghi nhận rời phòng đọc." };
     }
     private async Task<int> SubmitFeedback(CatalogStore s, SubmitFeedbackRequest q, int actor, object? ownReader, CancellationToken ct)
     {
@@ -78,7 +78,7 @@ public sealed partial class CirculationService
             COALESCE((SELECT JSON_UNQUOTE(n.ChiTiet->'$.after.staffReply') FROM NhatKy n WHERE n.BangDuLieu='PhanHoiDocGia' AND n.KhoaBanGhi=CAST(p.IdPhanHoi AS CHAR) AND n.HanhDong='XU_LY_PHAN_HOI' ORDER BY n.IdNhatKy DESC LIMIT 1),'') StaffReply,
             (SELECT n.ThoiDiem FROM NhatKy n WHERE n.BangDuLieu='PhanHoiDocGia' AND n.KhoaBanGhi=CAST(p.IdPhanHoi AS CHAR) AND n.HanhDong='XU_LY_PHAN_HOI' ORDER BY n.IdNhatKy DESC LIMIT 1) ProcessedAt
             FROM PhanHoiDocGia p JOIN DocGia d USING(IdDocGia) LEFT JOIN DauTaiLieu t USING(IdDauTaiLieu)
-            WHERE (@own IS NULL OR p.IdDocGia=@own) AND (d.MaDinhDanhTruong LIKE @term ESCAPE '!' OR d.HoTen LIKE @term ESCAPE '!' OR p.TieuDe LIKE @term ESCAPE '!') ORDER BY p.IdPhanHoi DESC LIMIT 100
+            WHERE (@own IS NULL OR p.IdDocGia=@own) AND (d.MaDinhDanhTruong LIKE @term ESCAPE '!' OR d.HoTen LIKE @term ESCAPE '!' OR p.TieuDe LIKE @term ESCAPE '!') ORDER BY p.IdPhanHoi ASC LIMIT 1000
             """, ct, ("own", ownReader), ("term", Term(q.Keyword))));
     private async Task<string> ProcessFeedback(CatalogStore s, ProcessFeedbackRequest q, int actor, CancellationToken ct)
     {

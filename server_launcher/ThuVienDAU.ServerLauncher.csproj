@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ThuVienDAU.ServerLauncher</RootNamespace>
+    <AssemblyName>ThuVienDAU.ServerLauncher</AssemblyName>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../server/ThuVienDAU.Server.csproj" />
+    <EmbeddedResource Include="../client/Presentation/Assets/logo-dau.png" LogicalName="ServerLauncher.logo-dau.png" />
+    <EmbeddedResource Include="../client/Presentation/Assets/Roboto-Regular.ttf" LogicalName="ServerLauncher.Roboto-Regular.ttf" />
+    <EmbeddedResource Include="../client/Presentation/Assets/Roboto-Bold.ttf" LogicalName="ServerLauncher.Roboto-Bold.ttf" />
+    <None Include="../client/Presentation/Assets/OFL-Roboto.txt" Link="OFL-Roboto.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

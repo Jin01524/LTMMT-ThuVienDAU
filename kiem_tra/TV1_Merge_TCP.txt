@@ -18,15 +18,19 @@ PASS report student filter count
 PASS librarian cannot access reader report
 PASS cataloger cannot lock borrowing
 PASS admin cannot lock borrowing
-PASS librarian cannot lock borrowing
-PASS manager locks borrowing
+PASS manager cannot lock borrowing
+PASS librarian locks borrowing
 PASS borrow lock leaves reader login active
-PASS manager unlocks borrowing
-PASS payload cannot impersonate manager frame token
-PASS cataloger locks reader login
+PASS out-of-range suspensionDays rejected
+PASS librarian locks borrowing with direct suspensionDays
+PASS suspensionDays persists KhoaDen
+PASS librarian unlocks borrowing
+PASS payload cannot impersonate librarian frame token
+PASS admin locks reader login
 PASS locked reader cannot log in
 PASS login lock does not change borrowing
-PASS cataloger unlocks reader login
+PASS admin unlocks reader login
+PASS cataloger cannot lock reader login
 PASS manager cannot lock reader login
 PASS real login session opens merged TV2 DDC
 PASS reader cannot open TV2 catalog
@@ -35,5 +39,60 @@ PASS existing session rechecks changed DB role
 PASS logout command works
 PASS logged out session cannot use TV1
 PASS logged out session cannot use TV2
+PASS change password rejects wrong current password
+PASS change password rejects short new password
+PASS change password rejects identical new password
+PASS reader self-service password change succeeds
+PASS old password no longer logs in after change
+PASS new password logs in after self-service change
+PASS password change writes DOI_MAT_KHAU audit entry
+PASS password change audit omits plaintext password
 PASS oversized audit returns bounded actionable TCP error
 PASS actual client service suite passes against same isolated server
+PASS holiday save denied without mutation: BIEN_MUC
+PASS holiday save denied without mutation: THU_THU
+PASS holiday save denied without mutation: DOC_GIA
+PASS holiday save requires authenticated frame token
+PASS holiday invalid dates rejected without mutation: ['2026-02-30']
+PASS holiday invalid dates rejected without mutation: ['02/02/2026']
+PASS holiday invalid dates rejected without mutation: ['2026-2-2']
+PASS holiday invalid dates rejected without mutation: ['2026-02-02', '2026-02-02']
+PASS holiday invalid dates rejected without mutation: [None]
+PASS holiday invalid dates rejected without mutation: None
+PASS holiday invalid dates rejected without mutation: ['2026-01-01', '2026-01-01', '2026-01-01', '2026-01-01', '2026-01
+PASS holiday save rejects missing payload
+PASS holiday save requires revision
+PASS manager saves sorted dates through TCP
+PASS unconfirmed calendar blocks student final fine
+PASS staff overdue notice does not become a monetary fine
+PASS saved calendar immediately excludes two days: 5 minus 2 times 2000 = 6000
+PASS confirmed calendar persists in server configuration file
+PASS holiday save preserves all other configuration sections
+PASS holiday changes write before/after audit entries
+PASS confirmed empty calendar does not automatically exclude weekends
+PASS stale second client cannot overwrite calendar
+PASS concurrent calendar edits accept one revision and reject stale writer
+PASS leap dates and other years do not alter unrelated overdue interval
+PASS server finalizes fine using saved holidays
+PASS later calendar changes do not rewrite existing fines
+PASS failed audit/database write leaves calendar unchanged
+PASS test restores original isolated calendar
+PASS opening hours save denied without mutation: BIEN_MUC
+PASS opening hours save denied without mutation: THU_THU
+PASS opening hours save denied without mutation: DOC_GIA
+PASS opening hours rejects open >= close
+PASS manager saves 7-day opening hours over TCP
+PASS opening hours writes audit entries
+PASS borrow rules save denied without mutation: BIEN_MUC
+PASS borrow rules save denied without mutation: THU_THU
+PASS borrow rules save denied without mutation: DOC_GIA
+PASS borrow rules rejects minSuspensionDays > maxSuspensionDays
+PASS borrow rules rejects studyDefaultMonths > studyMaxMonths
+PASS borrow rules rejects renewMaxNormalDays <= 0
+PASS manager saves borrow rules over TCP
+PASS borrow rules writes audit entries
+PASS read isolated calendar before restart check
+PASS save calendar before server restart
+PASS read calendar after actual server restart
+PASS server restart retains saved calendar and revision
+PASS restore isolated calendar after restart check

@@ -10,7 +10,8 @@ public sealed class TcpCommandClient
     {
         var options = ServerOptions.Load();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
+        var import = command is "TV1_READER_IMPORT_PREVIEW" or "TV1_READER_IMPORT_COMMIT";
+        timeout.CancelAfter(TimeSpan.FromSeconds(import ? Math.Max(130, options.TimeoutSeconds) : options.TimeoutSeconds));
         using var client = new TcpClient();
         await client.ConnectAsync(options.Host, options.Port, timeout.Token);
         var request = new TcpRequest(TcpProtocol.Version, Guid.NewGuid().ToString("N"), command, payload is null ? null : System.Text.Json.JsonSerializer.SerializeToElement(payload, TcpProtocol.Json), sessionToken);

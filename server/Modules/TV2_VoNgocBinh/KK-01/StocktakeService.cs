@@ -4,7 +4,7 @@ internal static class StocktakeService
     internal static async Task<TableResult> List(CatalogStore s,CatalogQuery q,CancellationToken ct)
     {
         var term=WorkRules.Like(q);
-        return WorkRules.Table(await s.Rows("SELECT k.IdKiemKe,k.TenKiemKe,k.TrangThai,k.ThoiDiemBatDau,k.ThoiDiemKetThuc,COUNT(c.IdChiTietKiemKe) SoDong,COALESCE(SUM(c.CoTrongDanhSach=1),0) DuKien,COALESCE(SUM(c.KetQua='THIEU'),0) Thieu FROM KiemKe k LEFT JOIN ChiTietKiemKe c USING(IdKiemKe) WHERE k.TenKiemKe LIKE @q ESCAPE '!' GROUP BY k.IdKiemKe ORDER BY k.IdKiemKe DESC LIMIT 100 OFFSET @off",ct,("q",term),("off",q.Offset)),"IdKiemKe","TenKiemKe","TrangThai","ThoiDiemBatDau","ThoiDiemKetThuc","SoDong","DuKien","Thieu");
+        return WorkRules.Table(await s.Rows("SELECT k.IdKiemKe,k.TenKiemKe,k.TrangThai,k.ThoiDiemBatDau,k.ThoiDiemKetThuc,COUNT(c.IdChiTietKiemKe) SoDong,COALESCE(SUM(c.CoTrongDanhSach=1),0) DuKien,COALESCE(SUM(c.KetQua='THIEU'),0) Thieu FROM KiemKe k LEFT JOIN ChiTietKiemKe c USING(IdKiemKe) WHERE k.TenKiemKe LIKE @q ESCAPE '!' GROUP BY k.IdKiemKe ORDER BY k.IdKiemKe ASC LIMIT 100 OFFSET @off",ct,("q",term),("off",q.Offset)),"IdKiemKe","TenKiemKe","TrangThai","ThoiDiemBatDau","ThoiDiemKetThuc","SoDong","DuKien","Thieu");
     }
     private static async Task<Dictionary<string,object?>> Lock(CatalogStore s,int id,CancellationToken ct)
     {
@@ -25,7 +25,7 @@ internal static class StocktakeService
     internal static async Task<TableResult> Detail(CatalogStore s,StocktakeQuery q,CancellationToken ct)
     {
         if(q.Offset<0||q.Offset>1000000)throw new InvalidOperationException("Trang không hợp lệ.");await Lock(s,q.IdKiemKe,ct);
-        return WorkRules.Table(await s.Rows("SELECT c.IdChiTietKiemKe,c.IdBanTaiLieu,b.SoDangKyCaBiet,COALESCE(c.MaVachQuet,b.MaVach) MaVach,c.CoTrongDanhSach,c.IdViTriDuKien,c.IdViTriThucTe,c.KetQua,c.IdNguoiKiemKe,c.ThoiDiemKiem FROM ChiTietKiemKe c LEFT JOIN BanTaiLieu b USING(IdBanTaiLieu) WHERE c.IdKiemKe=@id ORDER BY c.IdChiTietKiemKe LIMIT 100 OFFSET @off",ct,("id",q.IdKiemKe),("off",q.Offset)),"IdChiTietKiemKe","IdBanTaiLieu","SoDangKyCaBiet","MaVach","CoTrongDanhSach","IdViTriDuKien","IdViTriThucTe","KetQua","IdNguoiKiemKe","ThoiDiemKiem");
+        return WorkRules.Table(await s.Rows("SELECT c.IdChiTietKiemKe,c.IdBanTaiLieu,COALESCE(b.SoDangKyCaBiet,c.MaVachQuet) SoDangKyCaBiet,c.CoTrongDanhSach,c.IdViTriDuKien,c.IdViTriThucTe,c.KetQua,c.IdNguoiKiemKe,c.ThoiDiemKiem FROM ChiTietKiemKe c LEFT JOIN BanTaiLieu b USING(IdBanTaiLieu) WHERE c.IdKiemKe=@id ORDER BY c.IdChiTietKiemKe LIMIT 100 OFFSET @off",ct,("id",q.IdKiemKe),("off",q.Offset)),"IdChiTietKiemKe","IdBanTaiLieu","SoDangKyCaBiet","CoTrongDanhSach","IdViTriDuKien","IdViTriThucTe","KetQua","IdNguoiKiemKe","ThoiDiemKiem");
     }
     internal static async Task<object> Action(CatalogStore s,StocktakeAction q,int actor,CancellationToken ct)
     {
@@ -42,17 +42,19 @@ internal static class StocktakeService
     }
     internal static async Task<object> Scan(CatalogStore s,StocktakeScan q,int actor,CancellationToken ct)
     {
-        WorkRules.Need(q.MaVach,100,"Barcode");var stock=await Lock(s,q.IdKiemKe,ct);
+        var scanCode=q.MaVach?.Trim()??"";
+        WorkRules.Need(scanCode,100,"Số ĐKCB");var stock=await Lock(s,q.IdKiemKe,ct);
         if(stock["TrangThai"] as string!="DANG_KIEM")throw new InvalidOperationException("Chỉ quét khi đợt đang kiểm.");
         if((await s.Rows("SELECT IdViTri FROM ViTriLuuTru WHERE IdViTri=@loc",ct,("loc",q.IdViTriThucTe))).Count==0)throw new InvalidOperationException("Vị trí thực tế không tồn tại.");
-        var books=await s.Rows("SELECT IdBanTaiLieu FROM BanTaiLieu WHERE MaVach=@barcode FOR UPDATE",ct,("barcode",q.MaVach.Trim()));
+        var books=await s.Rows("SELECT IdBanTaiLieu,SoDangKyCaBiet FROM BanTaiLieu WHERE SoDangKyCaBiet=@barcode OR MaVach=@barcode FOR UPDATE",ct,("barcode",scanCode));
         int? copy=books.Count==0?null:Convert.ToInt32(books[0]["IdBanTaiLieu"]);
-        var rows=await s.Rows("SELECT * FROM ChiTietKiemKe WHERE IdKiemKe=@id AND ((@copy IS NOT NULL AND IdBanTaiLieu=@copy) OR MaVachQuet=@barcode) FOR UPDATE",ct,("id",q.IdKiemKe),("copy",copy),("barcode",q.MaVach.Trim()));
-        if(rows.Count>0&&rows[0]["KetQua"] as string!="CHUA_KIEM")throw new InvalidOperationException("Barcode đã được ghi nhận trong đợt này.");
+        var recordedCode=books.Count==0?scanCode:(books[0]["SoDangKyCaBiet"] as string??scanCode);
+        var rows=await s.Rows("SELECT * FROM ChiTietKiemKe WHERE IdKiemKe=@id AND ((@copy IS NOT NULL AND IdBanTaiLieu=@copy) OR MaVachQuet=@barcode OR MaVachQuet=@recorded) FOR UPDATE",ct,("id",q.IdKiemKe),("copy",copy),("barcode",scanCode),("recorded",recordedCode));
+        if(rows.Count>0&&rows[0]["KetQua"] as string!="CHUA_KIEM")throw new InvalidOperationException("Số ĐKCB đã được ghi nhận trong đợt này.");
         var expected=rows.Count>0&&Convert.ToBoolean(rows[0]["CoTrongDanhSach"]);
         var result=!expected?"THUA":q.HuHong?"HU_HONG":Convert.ToInt32(rows[0]["IdViTriDuKien"]??0)==q.IdViTriThucTe?"KHOP":"SAI_VI_TRI";
-        if(rows.Count==0)await s.Execute("INSERT INTO ChiTietKiemKe(IdKiemKe,IdBanTaiLieu,MaVachQuet,CoTrongDanhSach,IdViTriThucTe,KetQua,IdNguoiKiemKe,ThoiDiemKiem) VALUES(@id,@copy,@barcode,0,@loc,@result,@actor,NOW())",ct,("id",q.IdKiemKe),("copy",copy),("barcode",q.MaVach.Trim()),("loc",q.IdViTriThucTe),("result",result),("actor",actor));
-        else await s.Execute("UPDATE ChiTietKiemKe SET MaVachQuet=@barcode,IdViTriThucTe=@loc,KetQua=@result,IdNguoiKiemKe=@actor,ThoiDiemKiem=NOW() WHERE IdChiTietKiemKe=@id",ct,("id",rows[0]["IdChiTietKiemKe"]),("barcode",q.MaVach.Trim()),("loc",q.IdViTriThucTe),("result",result),("actor",actor));
+        if(rows.Count==0)await s.Execute("INSERT INTO ChiTietKiemKe(IdKiemKe,IdBanTaiLieu,MaVachQuet,CoTrongDanhSach,IdViTriThucTe,KetQua,IdNguoiKiemKe,ThoiDiemKiem) VALUES(@id,@copy,@barcode,0,@loc,@result,@actor,NOW())",ct,("id",q.IdKiemKe),("copy",copy),("barcode",recordedCode),("loc",q.IdViTriThucTe),("result",result),("actor",actor));
+        else await s.Execute("UPDATE ChiTietKiemKe SET MaVachQuet=@barcode,IdViTriThucTe=@loc,KetQua=@result,IdNguoiKiemKe=@actor,ThoiDiemKiem=NOW() WHERE IdChiTietKiemKe=@id",ct,("id",rows[0]["IdChiTietKiemKe"]),("barcode",recordedCode),("loc",q.IdViTriThucTe),("result",result),("actor",actor));
         await s.Audit(actor,"TV2_STOCK_SCAN","KiemKe",q.IdKiemKe.ToString(),rows.FirstOrDefault(),new{q.MaVach,KetQua=result,q.IdViTriThucTe,q.HuHong},ct);return new{KetQua=result};
     }
 }

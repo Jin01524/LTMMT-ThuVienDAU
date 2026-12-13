@@ -9,6 +9,7 @@ using ThuVienDAU.Catalog;
 namespace ThuVienDAU.Server.Services;
 public sealed class AuthenticationService(DatabaseOptions? options = null) : ICatalogSessionResolver
 {
+    private static readonly TimeSpan SessionIdleTimeout = TimeSpan.FromHours(8);
     private sealed record SessionEntry(SessionInfo Session,DateTimeOffset Expires);
     private readonly ConcurrentDictionary<string,SessionEntry> sessions=new();
     private MySqlConnectionFactory Factory()=>new(options??DatabaseOptions.Load());
@@ -16,13 +17,15 @@ public sealed class AuthenticationService(DatabaseOptions? options = null) : ICa
     {
         session=null!;
         if(id is null || id.Length!=64 || !sessions.TryGetValue(id,out var entry))return false;
-        if(entry.Expires<=DateTimeOffset.UtcNow){sessions.TryRemove(id,out _);return false;}
+        var now=DateTimeOffset.UtcNow;
+        if(entry.Expires<=now){sessions.TryRemove(id,out _);return false;}
+        sessions.TryUpdate(id,entry with{Expires=now.Add(SessionIdleTimeout)},entry);
         session=entry.Session;return true;
     }
     public int? Resolve(string? token)=>TryGetSession(token,out var session)?session.AccountId:null;
     public async Task<SessionInfo> ValidateSessionAsync(string token,CancellationToken ct)
     {
-        if(!TryGetSession(token,out var session))throw new UnauthorizedAccessException("Phiên đã hết hạn hoặc đã đăng xuất.");
+        if(!TryGetSession(token,out var session))throw new UnauthorizedAccessException("Phiên đăng nhập đã hết hạn hoặc máy chủ vừa khởi động lại. Vui lòng đăng xuất và đăng nhập lại.");
         await using var db=await Factory().OpenAsync(ct);using var cmd=db.CreateCommand();
         cmd.CommandText="SELECT VaiTro FROM TaiKhoan WHERE IdTaiKhoan=@id AND DangHoatDong=1";cmd.Parameters.AddWithValue("@id",session.AccountId);
         var role=await cmd.ExecuteScalarAsync(ct) as string;
@@ -55,7 +58,7 @@ public sealed class AuthenticationService(DatabaseOptions? options = null) : ICa
         var token=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         var session=new SessionInfo(token,accountId.Value,readerId,username!,role!,displayName!);
         await WriteAuthenticationAuditAsync(db,accountId,"DANG_NHAP_THANH_CONG",accountId.Value.ToString(),"THANH_CONG",ct);
-        sessions[token]=new(session,DateTimeOffset.UtcNow.AddMinutes(30));return session;
+        sessions[token]=new(session,DateTimeOffset.UtcNow.Add(SessionIdleTimeout));return session;
     }
     public async Task LogoutAsync(string id,CancellationToken ct)
     {
@@ -76,7 +79,7 @@ public sealed class AuthenticationService(DatabaseOptions? options = null) : ICa
     }
     private async Task<SessionInfo> RequireAsync(MySqlConnection db,MySqlTransaction tx,string token,string[] roles,CancellationToken ct)
     {
-        if(!TryGetSession(token,out var session))throw new UnauthorizedAccessException("Phiên đã hết hạn hoặc đã đăng xuất. Đăng nhập lại.");
+        if(!TryGetSession(token,out var session))throw new UnauthorizedAccessException("Phiên đăng nhập đã hết hạn hoặc máy chủ vừa khởi động lại. Vui lòng đăng xuất và đăng nhập lại.");
         using var cmd=new MySqlCommand("SELECT VaiTro FROM TaiKhoan WHERE IdTaiKhoan=@id AND DangHoatDong=1 FOR UPDATE",db,tx);cmd.Parameters.AddWithValue("@id",session.AccountId);
         var role=await cmd.ExecuteScalarAsync(ct) as string;
         if(role is null){Logout(token);throw new UnauthorizedAccessException("Tài khoản đã bị khóa hoặc không còn tồn tại.");}
@@ -86,13 +89,13 @@ public sealed class AuthenticationService(DatabaseOptions? options = null) : ICa
     public async Task<IReadOnlyList<AccountItem>> GetAccountsAsync(string token,CancellationToken ct)
     {
         await using var db=await Factory().OpenAsync(ct);await using var tx=await db.BeginTransactionAsync(ct);await RequireAsync(db,tx,token,new[]{"QUAN_TRI"},ct);
-        using var cmd=new MySqlCommand("SELECT IdTaiKhoan,TenDangNhap,VaiTro,IdDocGia,DangHoatDong FROM TaiKhoan ORDER BY IdTaiKhoan LIMIT 500",db,tx);await using var reader=await cmd.ExecuteReaderAsync(ct);var result=new List<AccountItem>();
+        using var cmd=new MySqlCommand("SELECT IdTaiKhoan,TenDangNhap,VaiTro,IdDocGia,DangHoatDong FROM TaiKhoan ORDER BY IdTaiKhoan ASC LIMIT 1000",db,tx);await using var reader=await cmd.ExecuteReaderAsync(ct);var result=new List<AccountItem>();
         while(await reader.ReadAsync(ct))result.Add(new(reader.GetInt32(0),reader.GetString(1),reader.GetString(2),reader.IsDBNull(3)?null:reader.GetInt32(3),reader.GetBoolean(4)));return result;
     }
     public async Task<IReadOnlyList<ReaderAccountItem>> GetReaderAccountsAsync(string token,CancellationToken ct)
     {
-        await using var db=await Factory().OpenAsync(ct);await using var tx=await db.BeginTransactionAsync(ct);await RequireAsync(db,tx,token,new[]{"BIEN_MUC"},ct);
-        using var cmd=new MySqlCommand("SELECT t.IdTaiKhoan,d.IdDocGia,d.MaDinhDanhTruong,d.HoTen,t.TenDangNhap,t.DangHoatDong FROM TaiKhoan t JOIN DocGia d ON d.IdDocGia=t.IdDocGia WHERE t.VaiTro='DOC_GIA' ORDER BY d.MaDinhDanhTruong LIMIT 500",db,tx);await using var reader=await cmd.ExecuteReaderAsync(ct);var result=new List<ReaderAccountItem>();
+        await using var db=await Factory().OpenAsync(ct);await using var tx=await db.BeginTransactionAsync(ct);await RequireAsync(db,tx,token,new[]{"BIEN_MUC","QUAN_LY_THU_VIEN","QUAN_TRI"},ct);
+        using var cmd=new MySqlCommand("SELECT t.IdTaiKhoan,d.IdDocGia,d.MaDinhDanhTruong,d.HoTen,t.TenDangNhap,t.DangHoatDong FROM TaiKhoan t JOIN DocGia d ON d.IdDocGia=t.IdDocGia WHERE t.VaiTro='DOC_GIA' ORDER BY t.IdTaiKhoan ASC LIMIT 1000",db,tx);await using var reader=await cmd.ExecuteReaderAsync(ct);var result=new List<ReaderAccountItem>();
         while(await reader.ReadAsync(ct))result.Add(new(reader.GetInt32(0),reader.GetInt32(1),reader.GetString(2),reader.GetString(3),reader.GetString(4),reader.GetBoolean(5)));return result;
     }
     public async Task<int> ProvisionAccountAsync(ProvisionAccountRequest request,CancellationToken ct)
@@ -109,9 +112,41 @@ public sealed class AuthenticationService(DatabaseOptions? options = null) : ICa
     public async Task SetReaderAccountStatusAsync(ReaderAccountStatusRequest request,CancellationToken ct)
     {
         if(string.IsNullOrWhiteSpace(request.Reason)||request.Reason.Length>300)throw new ArgumentException("Lý do bắt buộc, tối đa 300 ký tự.");
-        await using var db=await Factory().OpenAsync(ct);await using var tx=await db.BeginTransactionAsync(ct);var actor=await RequireAsync(db,tx,request.SessionId,new[]{"BIEN_MUC"},ct);
-        using var cmd=new MySqlCommand("CALL DoiTrangThaiDangNhapDocGia(@actor,@target,@active,@reason)",db,tx);cmd.Parameters.AddWithValue("@actor",actor.AccountId);cmd.Parameters.AddWithValue("@target",request.AccountId);cmd.Parameters.AddWithValue("@active",request.IsActive);cmd.Parameters.AddWithValue("@reason",request.Reason.Trim());await cmd.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);
+        await using var db=await Factory().OpenAsync(ct);await using var tx=await db.BeginTransactionAsync(ct);var actor=await RequireAsync(db,tx,request.SessionId,new[]{"QUAN_TRI"},ct);
+        using var check=new MySqlCommand("SELECT VaiTro,IdDocGia,DangHoatDong FROM TaiKhoan WHERE IdTaiKhoan=@target FOR UPDATE",db,tx);
+        check.Parameters.AddWithValue("@target",request.AccountId);
+        bool oldActive;
+        await using(var r=await check.ExecuteReaderAsync(ct))
+        {
+            if(!await r.ReadAsync(ct)||r.GetString(0)!="DOC_GIA"||r.IsDBNull(1))
+                throw new InvalidOperationException("Chỉ áp dụng cho tài khoản đăng nhập của độc giả.");
+            oldActive=r.GetBoolean(2);
+        }
+        using var cmd=new MySqlCommand("UPDATE TaiKhoan SET DangHoatDong=@active WHERE IdTaiKhoan=@target; INSERT INTO NhatKy(IdTaiKhoan,HanhDong,BangDuLieu,KhoaBanGhi,ChiTiet) VALUES(@actor,'DOI_DANG_NHAP_DOC_GIA','TaiKhoan',@target,JSON_OBJECT('TrangThaiCu',@old,'TrangThaiMoi',@active,'LyDo',@reason))",db,tx);
+        cmd.Parameters.AddWithValue("@actor",actor.AccountId);cmd.Parameters.AddWithValue("@target",request.AccountId);cmd.Parameters.AddWithValue("@old",oldActive);cmd.Parameters.AddWithValue("@active",request.IsActive);cmd.Parameters.AddWithValue("@reason",request.Reason.Trim());
+        await cmd.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);
         if(!request.IsActive)foreach(var pair in sessions)if(pair.Value.Session.AccountId==request.AccountId)sessions.TryRemove(pair.Key,out _);
+    }
+    public async Task ChangePasswordAsync(ChangePasswordRequest request,CancellationToken ct)
+    {
+        if(string.IsNullOrEmpty(request.CurrentPassword)||request.CurrentPassword.Length>256)throw new ArgumentException("Nhập mật khẩu hiện tại.");
+        if(string.IsNullOrWhiteSpace(request.NewPassword)||request.NewPassword.Length is <8 or >256)throw new ArgumentException("Mật khẩu mới phải từ 8–256 ký tự.");
+        if(request.NewPassword==request.CurrentPassword)throw new ArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại.");
+        await using var db=await Factory().OpenAsync(ct);await using var tx=await db.BeginTransactionAsync(ct);
+        var actor=await RequireAsync(db,tx,request.SessionId,new[]{"QUAN_TRI","QUAN_LY_THU_VIEN","BIEN_MUC","THU_THU","DOC_GIA"},ct);
+        using var check=new MySqlCommand("SELECT MatKhauDaBam FROM TaiKhoan WHERE IdTaiKhoan=@id AND DangHoatDong=1 FOR UPDATE",db,tx);
+        check.Parameters.AddWithValue("@id",actor.AccountId);
+        byte[]? currentHash=null;
+        await using(var reader=await check.ExecuteReaderAsync(ct))
+        {
+            if(await reader.ReadAsync(ct)&&!reader.IsDBNull(0))currentHash=(byte[])reader[0];
+        }
+        if(currentHash is null||!VerifyPassword(request.CurrentPassword,currentHash))
+            throw new UnauthorizedAccessException("Mật khẩu hiện tại không đúng.");
+        var nextHash=HashPassword(request.NewPassword);
+        using var cmd=new MySqlCommand("UPDATE TaiKhoan SET MatKhauDaBam=@hash WHERE IdTaiKhoan=@id; INSERT INTO NhatKy(IdTaiKhoan,HanhDong,BangDuLieu,KhoaBanGhi,ChiTiet) VALUES(@actor,'DOI_MAT_KHAU','TaiKhoan',@actor,JSON_OBJECT('KetQua','THANH_CONG'))",db,tx);
+        cmd.Parameters.AddWithValue("@hash",nextHash);cmd.Parameters.AddWithValue("@id",actor.AccountId);cmd.Parameters.AddWithValue("@actor",actor.AccountId);
+        await cmd.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);
     }
     public static byte[] HashPassword(string password)
     {

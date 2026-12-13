@@ -9,10 +9,13 @@ public sealed class ReaderImportClientService(TcpCommandClient transport)
     private const int MaximumRequestBytes = 900 * 1024;
     private readonly FeatureCommandClient client = new(transport);
 
-    public Task<ReaderImportResult> PreviewAsync(string sessionId, ReaderImportCommand request, CancellationToken ct = default)
+    public async Task<ReaderImportResult> PreviewAsync(string sessionId, ReaderImportCommand request, CancellationToken ct = default)
     {
         ValidateRequestSize(request);
-        return client.CallAsync<ReaderImportResult>("TV1_READER_IMPORT_PREVIEW", request, sessionId, ct);
+        var result = await client.CallAsync<ReaderImportResult>("TV1_READER_IMPORT_PREVIEW", request, sessionId, ct);
+        if (result.Results.Any(row => row.Error is null && row.AccountAction is null))
+            throw new InvalidOperationException("Server đang dùng phiên bản cũ chưa tự cấp tài khoản sinh viên. Hãy khởi chạy bản server cập nhật rồi kiểm tra lại file.");
+        return result;
     }
 
     public Task<ReaderImportResult> CommitAsync(string sessionId, ReaderImportCommand request, CancellationToken ct = default)

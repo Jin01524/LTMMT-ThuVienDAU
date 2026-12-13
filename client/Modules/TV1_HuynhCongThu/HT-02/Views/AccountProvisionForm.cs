@@ -13,12 +13,15 @@ public sealed partial class AccountProvisionForm : StyledForm
     private readonly TextBox confirmPasswordBox = new();
     private readonly ComboBox roleBox = new();
     private readonly NumericUpDown readerIdBox = new();
+    private readonly UiGridPager pager;
 
     public AccountProvisionForm(AuthenticationService authenticationService, SessionContext sessionContext)
     {
         this.authenticationService = authenticationService;
         this.sessionContext = sessionContext;
+        pager = UiGridPager.Attach(grid);
         InitializeUi();
+        ConfigureRefresh(LoadAsync);
     }
 
     private void InitializeUi()
@@ -82,7 +85,7 @@ public sealed partial class AccountProvisionForm : StyledForm
         if (sessionContext.Current is null) return;
         try
         {
-            grid.DataSource = (await authenticationService.GetAccountsAsync(sessionContext.Current.SessionId)).ToList();
+            pager.SetItems(await authenticationService.GetAccountsAsync(sessionContext.Current.SessionId), resetPage: false);
         }
         catch (Exception exception)
         {

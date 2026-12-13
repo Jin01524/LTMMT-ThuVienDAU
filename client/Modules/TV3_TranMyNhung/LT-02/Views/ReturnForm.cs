@@ -27,7 +27,7 @@ namespace ThuVienDAU.Circulation.LT02
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         };
 
-        private readonly Label _lblSummary = new Label { AutoSize = true, Text = "Quét mã vạch sách đang mượn để tiếp nhận trả (hỗ trợ trả từng cuốn / trả một phần)." };
+        private readonly Label _lblSummary = new Label { AutoSize = true, Text = "Quét mã ĐKCB sách đang mượn để tiếp nhận trả (hỗ trợ trả từng cuốn / trả một phần)." };
         private readonly Button _btnSubmit = new Button { Text = "Xác nhận trả sách", Width = 170, Height = 36, Enabled = false };
         private readonly Button _btnReset = new Button { Text = "Làm mới", Width = 100, Height = 36 };
 
@@ -36,6 +36,8 @@ namespace ThuVienDAU.Circulation.LT02
         public ReturnForm(ThuVienDAU.Models.SessionInfo session)
         {
             _service = new ReturnService(session);
+            ConfigureRefresh(() => { ResetForm(); return Task.CompletedTask; },
+                () => _returnList.Count > 0 || _txtBarcode.Text.Length > 0 || _txtNote.Text.Length > 0);
             Text = "LT-02 · Trả sách và tình trạng bản sách (TV03 - Trần Mỹ Nhung)";
             Size = new Size(960, 560);
             StartPosition = FormStartPosition.CenterParent;
@@ -51,7 +53,7 @@ namespace ThuVienDAU.Circulation.LT02
 
             var grpScan = new GroupBox { Text = "Quét bản sách đang mượn & Ghi nhận tình trạng", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
             var scanRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-            scanRow.Controls.Add(new Label { Text = "Barcode / ĐKCB:", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
+            scanRow.Controls.Add(new Label { Text = "Mã ĐKCB:", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
             scanRow.Controls.Add(_txtBarcode);
             scanRow.Controls.Add(new Label { Text = "Tình trạng trả:", AutoSize = true, Padding = new Padding(8, 6, 0, 0) });
             scanRow.Controls.Add(_cboOutcome);
@@ -63,7 +65,7 @@ namespace ThuVienDAU.Circulation.LT02
 
             _grid.Columns.Add("LoanId", "Mã phiếu");
             _grid.Columns.Add("Reader", "Độc giả");
-            _grid.Columns.Add("Barcode", "Mã vạch");
+            _grid.Columns.Add("RegNo", "Số ĐKCB");
             _grid.Columns.Add("TitleName", "Nhan đề tài liệu");
             _grid.Columns.Add("DueDate", "Hạn trả");
             _grid.Columns.Add("Overdue", "Quá hạn");
@@ -143,16 +145,22 @@ namespace ThuVienDAU.Circulation.LT02
 
                 var results = await _service.ProcessReturnsAsync(inputs);
                 var violations = results.Where(r => r.HasViolationBasis).ToList();
+                var reserved = results.Where(r => !string.IsNullOrWhiteSpace(r.ReservedNotice)).ToList();
 
                 string msg = $"Đã ghi nhận trả thành công {results.Count} cuốn sách!";
+                if (reserved.Count > 0)
+                {
+                    var reservedLines = reserved.Select(r => $"- [{(string.IsNullOrWhiteSpace(r.RegistrationNumber) ? r.Barcode : r.RegistrationNumber)}] {r.TitleName}: {r.ReservedNotice}");
+                    msg += "\n\nSÁCH ĐƯỢC ĐẶT TRƯỚC NGHIÊN CỨU (giữ tại quầy để lập phiếu mượn, không xếp lên kệ):\n" + string.Join("\n", reservedLines);
+                }
                 if (violations.Count > 0)
                 {
-                    var lines = violations.Select(v => $"- [{v.Barcode}] {v.TitleName} ({v.ReaderName}): {v.ViolationSummary}");
-                    msg += "\n\nCẢNH BÁO CĂN CỨ VI PHẠM (cần chuyển sang VP-01):\n" + string.Join("\n", lines);
+                    var lines = violations.Select(v => $"- [{(string.IsNullOrWhiteSpace(v.RegistrationNumber) ? v.Barcode : v.RegistrationNumber)}] {v.TitleName} ({v.ReaderName}): {v.ViolationSummary}");
+                    msg += "\n\nCẢNH BÁO CĂN CỨ VI PHẠM (cần chuyển sang mục Xử lý vi phạm):\n" + string.Join("\n", lines);
                 }
 
-                UiDialog.Show(this, msg, "Hoàn tất LT-02", MessageBoxButtons.OK,
-                    violations.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                UiDialog.Show(this, msg, "Hoàn tất trả sách", MessageBoxButtons.OK,
+                    (violations.Count > 0 || reserved.Count > 0) ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
 
                 ResetForm();
             }
@@ -171,7 +179,7 @@ namespace ThuVienDAU.Circulation.LT02
                 _grid.Rows.Add(
                     $"#{item.Info.LoanId}",
                     $"{item.Info.ReaderName} ({item.Info.ReaderCode})",
-                    item.Info.Barcode,
+                    string.IsNullOrWhiteSpace(item.Info.RegistrationNumber) ? item.Info.Barcode : item.Info.RegistrationNumber,
                     item.Info.TitleName,
                     item.Info.DueDate.ToString("dd/MM/yyyy HH:mm"),
                     item.Info.OverdueDays > 0 ? $"Trễ {item.Info.OverdueDays} ngày" : "Đúng hạn",
@@ -182,7 +190,7 @@ namespace ThuVienDAU.Circulation.LT02
             int violCount = _returnList.Count(x => x.Info.OverdueDays > 0 || x.Outcome != "BINH_THUONG");
             _lblSummary.ForeColor = violCount > 0 ? Color.Firebrick : Color.DarkGreen;
             _lblSummary.Text = _returnList.Count == 0
-                ? "Quét mã vạch sách đang mượn để tiếp nhận trả (hỗ trợ trả từng cuốn / trả một phần)."
+                ? "Quét mã ĐKCB sách đang mượn để tiếp nhận trả (hỗ trợ trả từng cuốn / trả một phần)."
                 : $"Tổng số chờ trả: {_returnList.Count} cuốn | Phát hiện căn cứ vi phạm (quá hạn / hư hỏng / mất): {violCount} cuốn.";
 
             _btnRemove.Enabled = _returnList.Count > 0;

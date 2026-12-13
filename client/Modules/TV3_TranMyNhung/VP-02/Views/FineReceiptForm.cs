@@ -13,7 +13,7 @@ namespace ThuVienDAU.Circulation.VP02
         private readonly FineReceiptService _service;
 
         private readonly TextBox _txtKeyword = new TextBox { Width = 220 };
-        private readonly Button _btnSearch = new Button { Text = "Tải khoản chưa thu", Width = 140 };
+        private readonly Button _btnSearch = new Button { Text = "Tìm kiếm", Width = 140 };
 
         private readonly DataGridView _grid = new DataGridView
         {
@@ -28,11 +28,14 @@ namespace ThuVienDAU.Circulation.VP02
         private readonly Label _lblTotal = new Label { AutoSize = true, Font = new Font(SystemFonts.DefaultFont, FontStyle.Bold), Text = "Đã chọn: 0 khoản | Tổng thu: 0 đ" };
         private readonly Button _btnCollect = new Button { Text = "Thu tiền & Xem biên lai", Width = 190, Height = 36, Enabled = false };
 
+        private readonly ThuVienDAU.Presentation.UiGridPager _pager;
+        private readonly HashSet<int> _selectedIds = [];
         private List<UnpaidViolationItem> _items = new List<UnpaidViolationItem>();
 
         public FineReceiptForm(ThuVienDAU.Models.SessionInfo session)
         {
             _service = new FineReceiptService(session);
+            _pager = ThuVienDAU.Presentation.UiGridPager.Attach(_grid, 340);
             Text = "VP-02 · Thu tiền và biên lai (TV03 - Trần Mỹ Nhung)";
             Size = new Size(1040, 580);
             StartPosition = FormStartPosition.CenterParent;
@@ -88,32 +91,47 @@ namespace ThuVienDAU.Circulation.VP02
             {
                 if (_grid.IsCurrentCellDirty) _grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
             };
-            _grid.CellValueChanged += (s, e) => { if (e.ColumnIndex == 0) RecalculateSelected(); };
+            _grid.CellValueChanged += (s, e) =>
+            {
+                if (e.ColumnIndex == 0 && e.RowIndex >= 0 && _grid.Rows[e.RowIndex].Tag is UnpaidViolationItem item)
+                {
+                    if (Convert.ToBoolean(_grid.Rows[e.RowIndex].Cells[0].Value ?? false)) _selectedIds.Add(item.ViolationId);
+                    else _selectedIds.Remove(item.ViolationId);
+                    RecalculateSelected();
+                }
+            };
             _btnCollect.Click += async (s, e) => await SubmitCollectAsync();
 
             Load += async (s, e) => await LoadDataAsync();
+            ConfigureRefresh(() => LoadDataAsync(keepPage: true), () => _selectedIds.Count > 0 || _grid.Rows.Cast<DataGridViewRow>().Any(row => Convert.ToBoolean(row.Cells["Selected"].Value ?? false)));
         }
 
-        private async Task LoadDataAsync()
+        private async Task LoadDataAsync(bool keepPage = false)
         {
             try
             {
                 _btnSearch.Enabled = false;
                 _items = await _service.GetUnpaidViolationsAsync(_txtKeyword.Text);
-                _grid.Rows.Clear();
+                _selectedIds.Clear();
 
-                foreach (var x in _items)
+                _pager.SetManual(_items.Count, (offset, count) =>
                 {
-                    _grid.Rows.Add(
-                        false,
-                        $"#{x.ViolationId}",
-                        $"{x.ReaderName} ({x.ReaderCode})",
-                        x.ViolationType,
-                        $"[{x.Barcode}] {x.TitleName}",
-                        $"{x.Amount:N0} đ",
-                        x.CreatedAt.ToString("dd/MM/yyyy HH:mm"),
-                        x.Description);
-                }
+                    _grid.Rows.Clear();
+                    for (int i = 0; i < count; i++)
+                    {
+                        var x = _items[offset + i];
+                        int idx = _grid.Rows.Add(
+                            _selectedIds.Contains(x.ViolationId),
+                            $"#{x.ViolationId}",
+                            $"{x.ReaderName} ({x.ReaderCode})",
+                            x.ViolationType,
+                            $"[{(string.IsNullOrWhiteSpace(x.RegistrationNumber) ? x.Barcode : x.RegistrationNumber)}] {x.TitleName}",
+                            $"{x.Amount:N0} đ",
+                            x.CreatedAt.ToString("dd/MM/yyyy HH:mm"),
+                            x.Description);
+                        _grid.Rows[idx].Tag = x;
+                    }
+                }, resetPage: !keepPage);
 
                 RecalculateSelected();
             }
@@ -128,16 +146,7 @@ namespace ThuVienDAU.Circulation.VP02
         }
 
         private List<UnpaidViolationItem> GetCheckedItems()
-        {
-            var selected = new List<UnpaidViolationItem>();
-            for (int i = 0; i < _grid.Rows.Count; i++)
-            {
-                bool isChecked = Convert.ToBoolean(_grid.Rows[i].Cells[0].Value ?? false);
-                if (isChecked && i < _items.Count)
-                    selected.Add(_items[i]);
-            }
-            return selected;
-        }
+            => _items.Where(x => _selectedIds.Contains(x.ViolationId)).ToList();
 
         private void RecalculateSelected()
         {
@@ -172,7 +181,7 @@ namespace ThuVienDAU.Circulation.VP02
                 var receipt = await _service.CollectFinesAsync(req);
 
                 await _service.PreviewAsync(this,"RECEIPT",receipt.ReceiptId);
-                string unlockNote = "\nQuyền mượn giữ nguyên; Quản lý thư viện quyết định mở riêng sau khi kiểm tra điều kiện.";
+                string unlockNote = "\nQuyền mượn giữ nguyên; Thủ thư quyết định mở riêng sau khi kiểm tra điều kiện.";
 
                 UiDialog.Show(this,
                     $"BIÊN LAI THU TIỀN #{receipt.ReceiptCode}\n" +
@@ -181,9 +190,10 @@ namespace ThuVienDAU.Circulation.VP02
                     $"Hình thức: {receipt.PaymentMethod} | Số khoản thu: {receipt.ItemCount}\n" +
                     $"Tổng tiền đã thu: {receipt.TotalAmount:N0} đ\n" +
                     $"Căn cứ thu: {receipt.BasisSummary}" + unlockNote,
-                    "Hoàn tất VP-02", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    "Hoàn tất thu tiền phạt", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 _txtNote.Clear();
+                _cboMethod.SelectedIndex = 0;
                 await LoadDataAsync();
             }
             catch (Exception ex)

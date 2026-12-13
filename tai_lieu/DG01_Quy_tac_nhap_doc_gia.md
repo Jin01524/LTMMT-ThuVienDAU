@@ -5,7 +5,7 @@ Phiên bản tham khảo ngày 27/11/2026, cập nhật theo quyết định nh�
 ## Quy trình
 
 1. Nhận `.xlsx` hoặc `.csv`, tối đa 10 MiB và 500 dòng; đọc sheet đầu tiên, tìm hàng tiêu đề trong 20 dòng đầu và hiển thị xem trước.
-2. Mã sinh viên bắt buộc cho `SINH_VIEN`; mã cán bộ/giảng viên bắt buộc cho các loại cán bộ; một dòng chỉ nhập một trong hai. Lưu vào `MaDinhDanhTruong`.
+2. Mã sinh viên bắt buộc cho `SINH_VIEN`; 2 chữ số đầu của mã sinh viên xác định khóa học (ví dụ `2351220274` → Khóa 23, lưu `K23`). Mã cán bộ/giảng viên bắt buộc cho các loại cán bộ; một dòng chỉ nhập một trong hai. Lưu vào `MaDinhDanhTruong`. Sinh viên chưa có tài khoản đăng nhập cần cột `NgaySinh` (`dd/MM/yyyy`) để cấp mật khẩu ban đầu `ddMMyyyy`.
 3. Bỏ toàn bộ khoảng trắng trong mã và so sánh không phân biệt hoa/thường. Mã chuẩn hóa được lưu dạng chữ hoa, bảo toàn các số 0 đầu. Mã trùng trong file sau chuẩn hóa làm tất cả dòng trùng bị loại khỏi lần nhập.
 4. Kiểm tra họ tên, `LoaiDocGia`, trạng thái học tập/công tác, mã khoa/ngành; `LoaiDocGia` chỉ nhận `SINH_VIEN`, `CAN_BO`, `GIANG_VIEN`, `TRO_GIANG`, `CNV`. `MaNganh` nếu có phải gồm đúng 7 chữ số, tồn tại và thuộc khoa tương ứng. Các giá trị trạng thái được chuẩn hóa không dấu/không dấu câu:
    - Workbook nguồn hiện có trạng thái `Đang học` cho sinh viên và `Đang công tác` cho cán bộ/giảng viên; cả hai ánh xạ sang `HOAT_DONG`.
@@ -24,7 +24,7 @@ Trạng thái trường được lưu ở `DocGia.TrangThaiHocTap` và chuyển 
 
 ## Cột file
 
-Mẫu chuẩn dùng `MaSinhVien`, `MaGiangVien`, `HoTen`, `LoaiDocGia`, `MaKhoa`, `MaNganh`, `KhoaHoc`, `TrangThaiHocTap`, `ThuDienTu`. Parser cũng ánh xạ workbook nguồn đã xem cấu trúc: `Mã Độc Giả` + `Đối Tượng` → mã định danh chung theo loại; `Họ và Tên` → họ tên; `Khoa / Phòng Ban` → khoa; `Email` → email; `Trạng Thái` → trạng thái. Giá trị khoa có thể là mã hoặc tên khớp duy nhất với danh mục khoa. Các cột `STT`, giới tính, ngày sinh, lớp/chức danh và số điện thoại không được nhập vì không có trường tương ứng trong bảng `DocGia` hiện tại.
+Mẫu chuẩn cho sinh viên dùng `MaSinhVien`, `HoTen`, `NgaySinh`, `LoaiDocGia`, `MaKhoa`, `MaNganh`, `TrangThaiHocTap`, `ThuDienTu` (hoặc thêm `MaGiangVien` khi gộp chung cán bộ/giảng viên). **Không sử dụng cột `KhoaHoc` (`Khóa học`)** trong tệp Excel/CSV: khóa học của sinh viên được xác định tự động từ 2 chữ số đầu của mã sinh viên (ví dụ `2351220274` → `K23`), và tệp còn cột `Khóa học` sẽ được yêu cầu cập nhật đúng định dạng mới. Parser cũng ánh xạ workbook nguồn đã xem cấu trúc: `Mã Độc Giả` + `Đối Tượng` → mã định danh chung theo loại; `Họ và Tên` → họ tên; `Khoa / Phòng Ban` → khoa; `Email` → email; `Trạng Thái` → trạng thái; `Ngày sinh` → `NgaySinh`. Giá trị khoa có thể là mã hoặc tên khớp duy nhất với danh mục khoa. Các cột `STT`, giới tính, lớp/chức danh và số điện thoại không được nhập vì không có trường tương ứng trong bảng `DocGia` hiện tại.
 
 Mã ngành nếu có phải là mã 7 chữ số trong danh mục và thuộc khoa tương ứng. Để xóa một giá trị tùy chọn đã có, dùng quy trình nghiệp vụ riêng; ô trống không mang nghĩa xóa.
 

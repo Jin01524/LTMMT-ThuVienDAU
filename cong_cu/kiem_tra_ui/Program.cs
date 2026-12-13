@@ -5,16 +5,20 @@ using ThuVienDAU.Models;
 using ThuVienDAU.Presentation;
 using ThuVienDAU.Services;
 
-internal static class Program
+internal static partial class Program
 {
     [STAThread]
     private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);Application.SetDefaultFont(UiTheme.Font());
-        var root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../"));
+        var root=Directory.GetCurrentDirectory();
+        if(!File.Exists(Path.Combine(root,"ThuVienDAU.sln")))throw new InvalidOperationException("Chạy công cụ kiểm thử từ thư mục gốc dự án LTMMT.");
         var output=Path.Combine(root,"outputs/kiem_thu_ui_native");Directory.CreateDirectory(output);
         if(args.Contains("--login")){RenderLogin(output);return;}
         if(args.Contains("--smoke")){UiSmoke.Run(output);return;}
+        if(args.Contains("--holidays")){HolidayUiSmoke.Run(Path.Combine(root,".tooling/holiday-calendar-20261210/ui"));return;}
+        if(args.Contains("--workspace")){WorkspaceRefreshAndCopyChecks.Run(Path.Combine(root,".tooling/workspace-refresh-copy/ui"));return;}
+        if(args.Contains("--roles")){VerifyRoleMenus(Path.Combine(root,".tooling/role-menu-ui"));return;}
         var log=new List<string>();var transport=new TcpCommandClient();var context=new SessionContext();
         var session=new SessionInfo("layout-test-no-authentication",1,null,"layout.fixture","QUAN_LY_THU_VIEN","Cán bộ minh họa");context.Set(session);
         using var main=new MainForm(new AuthenticationService(transport),context,new ReaderDirectoryService(transport),new SystemAdministrationClientService(transport),new ReaderReportClientService(transport),new ReaderImportClientService(transport),new DatabaseBackupClientService(transport));
@@ -29,9 +33,12 @@ internal static class Program
         };watchdog.Start();
         main.StartPosition=FormStartPosition.Manual;main.Location=new Point(-20000,-20000);main.Show();Application.DoEvents();
         var create=typeof(MainForm).GetMethod("CreatePage",BindingFlags.Instance|BindingFlags.NonPublic)!;
-        var routes=args.Length>0?args: new[]{"home","borrow","return","renew","history","readers","import","titles","ddc","marc","copies","locations","projects","labels","inventory","disposal","violations","void-violation","collection","room","feedback","reader-report","stock-report","circulation-report","settings","audit","backup","help","connection"};
+        var routes=args.Length>0?args: new[]{"home","borrow","reserve","return","renew","history","readers","import","titles","ddc","marc","copies","locations","projects","labels","inventory","disposal","violations","void-violation","collection","room","feedback","reader-report","stock-report","circulation-report","settings","audit","backup","help","connection"};
         foreach(var route in routes)
         {
+            var renderRole=WorkspaceRoutes.CanUse(route,session.Role)?session.Role:WorkspaceRoutes.Get(route).Roles.FirstOrDefault(role=>WorkspaceRoutes.CanUse(route,role));
+            if(renderRole is null){log.Add("SKIP route hidden for every role: "+route);continue;}
+            main.ShowLogin(session with{Role=renderRole});
             lastProgress=DateTime.UtcNow;
             Console.WriteLine("OPEN "+route);
             // Call the same shell/factory directly so a construction exception fails the harness,
@@ -45,17 +52,17 @@ internal static class Program
         }
         if(args.Length==0)
         {
-            foreach(var role in new[]{"THU_THU","BIEN_MUC","QUAN_TRI","DOC_GIA"})
+            foreach(var role in new[]{"QUAN_LY_THU_VIEN","THU_THU","BIEN_MUC","QUAN_TRI","DOC_GIA"})
             {
                 var roleSession=session with{Role=role};main.ShowLogin(roleSession);
-                foreach(var route in WorkspaceRoutes.AllRoutes.Where(r=>r.Roles.Contains(role)).Select(r=>r.Id))
+                foreach(var route in WorkspaceRoutes.AllRoutes.Where(r=>WorkspaceRoutes.CanUse(r.Id,role)).Select(r=>r.Id))
                 {
                     main.Shell.ShowPage(route,()=>(Form)create.Invoke(main,new object[]{route})!);Application.DoEvents();
                     if(main.Shell.CurrentRoute!=route)throw new Exception("Missing role route: "+role+"/"+route);
                     lastProgress=DateTime.UtcNow;
                     if(route is "reader-accounts" or "provision"){Console.WriteLine($"CAPTURE {role}/{route}: {main.Shell.Size}, disposed={main.IsDisposed}, page={main.Shell.ActivePage?.GetType().Name}");Capture(main.Shell,Path.Combine(output,route+".png"));}
                 }
-                var forbidden=WorkspaceRoutes.AllRoutes.FirstOrDefault(r=>!r.Roles.Contains(role));
+                var forbidden=WorkspaceRoutes.AllRoutes.FirstOrDefault(r=>!WorkspaceRoutes.CanUse(r.Id,role));
                 if(forbidden is not null){var before=main.Shell.CurrentRoute;main.Navigate(forbidden.Id);if(main.Shell.CurrentRoute!=before)throw new Exception("Forbidden route opened");}
                 log.Add("PASS native route access "+role);
             }
@@ -63,8 +70,9 @@ internal static class Program
             foreach(var size in new[]{(1366,768),(1280,720),(1024,650)})
             {
                 main.ClientSize=UiTheme.Size(size.Item1,size.Item2);
-                foreach(var route in new[]{"borrow","ddc","marc","inventory","disposal","settings"})
+                foreach(var route in new[]{"home","borrow","ddc","marc","projects","inventory","disposal","settings"})
                 {
+                    main.ShowLogin(session with{Role=route=="borrow"?"THU_THU":session.Role});
                     main.Shell.ShowPage(route,()=>(Form)create.Invoke(main,new object[]{route})!);Application.DoEvents();
                     var page=main.Shell.ActivePage!;
                     if(UiTheme.Descendants(page).OfType<Panel>().Any(c=>c.Name=="PageScroll"&&c.HorizontalScroll.Visible))throw new Exception("Unexpected page horizontal scroll: "+route);
@@ -75,7 +83,7 @@ internal static class Program
                 }
                 log.Add($"PASS native layouts {size.Item1}x{size.Item2} at {UiTheme.ScaleFactor*100}% system DPI");
             }
-            main.ClientSize=UiTheme.Size(1366,768);main.ShowLogin(session);main.Navigate("borrow");Application.DoEvents();Capture(main.Shell,Path.Combine(output,"menu-phang.png"));
+            main.ClientSize=UiTheme.Size(1366,768);main.ShowLogin(session);main.Navigate("home");Application.DoEvents();Capture(main.Shell,Path.Combine(output,"home.png"));main.Navigate("projects");Application.DoEvents();Capture(main.Shell,Path.Combine(output,"projects.png"));main.Navigate("import");Application.DoEvents();Capture(main.Shell,Path.Combine(output,"menu-phang.png"));
             using var login=new LoginForm(new AuthenticationService(transport),new SessionContext());login.StartPosition=FormStartPosition.Manual;login.Location=new Point(-20000,-20000);login.Show();Application.DoEvents();Capture(login,Path.Combine(output,"login.png"));login.Hide();
             using var editor=new ThuVienDAU.Catalog.CatalogEditor("Hồ sơ đầu tài liệu");
             var fields=Enumerable.Range(1,7).Select(i=>editor.TextField("Trường thử "+i,"Giá trị "+i,100)).ToArray();

@@ -23,7 +23,12 @@ namespace ThuVienDAU.Circulation.LT01
  {
   public Task<BorrowReaderLookup> LookupReaderAsync(string code) => Call<BorrowReaderLookup>("TV3_READER_LOOKUP",new CirculationQuery(code));
   public Task<BorrowCopyLookup> LookupCopyAsync(string code) => Call<BorrowCopyLookup>("TV3_COPY_LOOKUP",new CirculationQuery(code));
-  public Task<BorrowReceiptResult> CreateBorrowAsync(int readerId,List<int> copyIds) => Call<BorrowReceiptResult>("TV3_BORROW",new BorrowCommand(readerId,copyIds.ToArray()));
+  public Task<List<ReservationTitleLookup>> LookupReservationTitlesAsync(string keyword) => Call<List<ReservationTitleLookup>>("TV3_RESERVE_TITLE_LOOKUP", new CirculationQuery(keyword));
+  public Task<List<StudyReservationItem>> GetReservationsAsync(string keyword = "", bool includeCompleted = false) => Call<List<StudyReservationItem>>("TV3_RESERVE_LIST", new CirculationQuery(keyword, includeCompleted));
+  public Task<StudyReservationItem> CreateReservationAsync(int readerId, int titleId, int? semesterMonths = null, string? purposeNote = null, string? purpose = null) => Call<StudyReservationItem>("TV3_RESERVE_CREATE", new ReserveStudyCommand(readerId, titleId, semesterMonths, purposeNote, purpose));
+  public Task<BorrowReceiptResult> ConfirmReservationLoanAsync(long reservationId) => Call<BorrowReceiptResult>("TV3_RESERVE_CONFIRM_LOAN", new ConfirmReservationLoanCommand(reservationId));
+  public Task<StudyReservationItem> CancelReservationAsync(long reservationId, string? reason = null) => Call<StudyReservationItem>("TV3_RESERVE_CANCEL", new CancelReservationCommand(reservationId, reason));
+  public Task<BorrowReceiptResult> CreateBorrowAsync(int readerId, List<int> copyIds, string purpose = "THONG_THUONG", int? semesterMonths = null, string? purposeNote = null) => Call<BorrowReceiptResult>("TV3_BORROW", new BorrowCommand(readerId, copyIds.ToArray(), purpose, semesterMonths, purposeNote));
  }
 }
 

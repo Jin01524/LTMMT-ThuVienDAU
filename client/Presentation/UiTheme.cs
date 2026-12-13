@@ -21,7 +21,13 @@ public static class UiTheme
     private static readonly List<IntPtr> FontMemory = [];
     private static readonly Dictionary<(float, FontStyle), Font> FontCache = [];
     private static readonly HashSet<Control> Themed = [];
+    private static readonly HashSet<DataGridView> AutoSizedGrids = [];
     public static Image Logo { get; } = LoadLogo();
+    public static Image RefreshIcon { get; } = LoadRefreshIcon();
+    public static Image FirstIcon { get; } = CreatePagerIcon(PagerIconKind.First);
+    public static Image PrevIcon { get; } = CreatePagerIcon(PagerIconKind.Prev);
+    public static Image NextIcon { get; } = CreatePagerIcon(PagerIconKind.Next);
+    public static Image LastIcon { get; } = CreatePagerIcon(PagerIconKind.Last);
     static UiTheme()
     {
         foreach (var name in new[] { "Roboto-Regular.ttf", "Roboto-Bold.ttf" })
@@ -47,6 +53,43 @@ public static class UiTheme
             ?? throw new InvalidOperationException("Thiếu logo trong ứng dụng.");
         using var image = Image.FromStream(stream); return new Bitmap(image);
     }
+    private static Image LoadRefreshIcon()
+    {
+        using var stream = typeof(UiTheme).Assembly.GetManifestResourceStream("ThuVienDAU.Assets.refresh.png")
+            ?? throw new InvalidOperationException("Thiếu biểu tượng làm mới trong ứng dụng.");
+        using var image = Image.FromStream(stream);
+        return new Bitmap(image, Size(20, 20));
+    }
+    private enum PagerIconKind { First, Prev, Next, Last }
+    private static Image CreatePagerIcon(PagerIconKind kind)
+    {
+        var size = Size(16, 16);
+        var bitmap = new Bitmap(size.Width, size.Height);
+        using var g = Graphics.FromImage(bitmap);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        float s = size.Width / 16f;
+        using var brush = new SolidBrush(Ink);
+        PointF[] Triangle(float x1, float x2, float x3) => [new(x1 * s, 3f * s), new(x2 * s, 8f * s), new(x3 * s, 13f * s)];
+        switch (kind)
+        {
+            case PagerIconKind.First:
+                g.FillRectangle(brush, 2.5f * s, 3f * s, 2f * s, 10f * s);
+                g.FillPolygon(brush, Triangle(12.5f, 5.5f, 12.5f));
+                break;
+            case PagerIconKind.Prev:
+                g.FillPolygon(brush, Triangle(11.5f, 4.5f, 11.5f));
+                break;
+            case PagerIconKind.Next:
+                g.FillPolygon(brush, Triangle(4.5f, 11.5f, 4.5f));
+                break;
+            case PagerIconKind.Last:
+                g.FillPolygon(brush, Triangle(3.5f, 10.5f, 3.5f));
+                g.FillRectangle(brush, 11.5f * s, 3f * s, 2f * s, 10f * s);
+                break;
+        }
+        return bitmap;
+    }
     public static IEnumerable<Control> Descendants(Control control)
     {
         foreach (Control child in control.Controls) { yield return child; foreach (var nested in Descendants(child)) yield return nested; }
@@ -63,14 +106,42 @@ public static class UiTheme
         else if (root is ComboBox combo)
         {
             combo.Font=Font(15); combo.FlatStyle = FlatStyle.Flat; combo.BackColor = Color.White; combo.ForeColor = Text;
-            if (Themed.Add(combo)) { combo.FormattingEnabled = true; combo.Format += (_, e) => { if (e.ListItem is string code) e.Value = UiText.Display(code); }; combo.Disposed += (_, _) => Themed.Remove(combo); }
+            if (Themed.Add(combo))
+            {
+                combo.FormattingEnabled = true;
+                combo.Format += (_, e) => { if (e.ListItem is string code) e.Value = UiText.Display(code); };
+                combo.MouseWheel += (_, e) => { if (!combo.DroppedDown) BlockWheelAndScrollParent(combo, e); };
+                combo.Disposed += (_, _) => Themed.Remove(combo);
+            }
+        }
+        else if (root is NumericUpDown numeric)
+        {
+            numeric.Font = Font(15); numeric.BackColor = Color.White; numeric.ForeColor = Text;
+            if (Themed.Add(numeric))
+            {
+                numeric.MouseWheel += (_, e) => BlockWheelAndScrollParent(numeric, e);
+                numeric.Disposed += (_, _) => Themed.Remove(numeric);
+            }
         }
         else if (root is TextBox text) { text.Font=Font(15); text.ForeColor = Text; text.BackColor = text.ReadOnly ? Color.FromArgb(245, 242, 240) : Color.White; }
-        else if (root is DateTimePicker date) { date.Font=Font(15); date.Format = DateTimePickerFormat.Custom; date.CustomFormat = "dd/MM/yyyy"; }
+        else if (root is DateTimePicker date) { date.Font=Font(15); if (date.CustomFormat != "HH:mm") { date.Format = DateTimePickerFormat.Custom; date.CustomFormat = "dd/MM/yyyy"; } }
         else if (root is TabControl tabs) { tabs.Font = Font(14); tabs.Padding = new Point(17, 9); }
         else if (root is TabPage page) { page.BackColor = Color.White; page.Padding = new Padding(12); }
         else if (root is Label label && (label.ForeColor == SystemColors.ControlText || label.ForeColor == Color.DarkBlue)) label.ForeColor = Text;
         foreach (Control child in root.Controls) Apply(child);
+    }
+    private static void BlockWheelAndScrollParent(Control control, MouseEventArgs e)
+    {
+        if (e is HandledMouseEventArgs handled) handled.Handled = true;
+        for (Control? parent = control.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent is ScrollableControl { AutoScroll: true, VerticalScroll.Visible: true } scroller)
+            {
+                int next = Math.Clamp(-scroller.AutoScrollPosition.Y - e.Delta / 2, 0, scroller.VerticalScroll.Maximum);
+                scroller.AutoScrollPosition = new Point(-scroller.AutoScrollPosition.X, next);
+                break;
+            }
+        }
     }
     public static void PrimaryButton(Button button) { button.Tag = "ui-primary"; StyleButton(button); }
     public static void DangerButton(Button button) { button.Tag = "ui-danger"; StyleButton(button); }
@@ -78,7 +149,8 @@ public static class UiTheme
     {
         if (button is UiNavButton || Equals(button.Tag,"ui-nav-header")) return;
         button.Font = Font(14, FontStyle.Bold); button.FlatStyle = FlatStyle.Flat; button.UseVisualStyleBackColor = false;
-        button.MinimumSize = new Size(Math.Min(button.Width, Px(80)), Px(40)); button.Height = Math.Max(Px(40), button.Height);
+        var iconSide = Equals(button.Tag, "ui-refresh") ? 40 : Equals(button.Tag, "ui-icon") ? 38 : 0;
+        button.MinimumSize = iconSide > 0 ? Size(iconSide, iconSide) : new Size(Math.Min(button.Width, Px(80)), Px(40)); button.Height = Math.Max(Px(iconSide > 0 ? iconSide : 40), button.Height);
         button.Padding = new Padding(Px(12), Px(6), Px(12), Px(6)); button.FlatAppearance.BorderSize = 0;
         button.BackColor = Equals(button.Tag, "ui-primary") ? Primary : Color.White;
         button.ForeColor = Equals(button.Tag, "ui-primary") ? Color.White : Equals(button.Tag, "ui-danger") ? Primary : Text;
@@ -94,7 +166,12 @@ public static class UiTheme
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias; using var shape = Round(rect, 6);
             using var fill = new SolidBrush(background); e.Graphics.FillPath(fill, shape);
             using var border = new Pen(!button.Enabled ? Line : primary || danger ? Primary : InputLine); if(!link)e.Graphics.DrawPath(border, shape);
-            TextRenderer.DrawText(e.Graphics, button.Text.Replace("&", ""), button.Font, Rectangle.Inflate(rect, -8, -3), !button.Enabled ? Muted : primary ? Color.White : danger ? Primary : Text, (link?TextFormatFlags.Left:TextFormatFlags.HorizontalCenter) | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            if(button.Image is { } icon)
+            {
+                var point=new Point((button.Width-icon.Width)/2,(button.Height-icon.Height)/2);
+                if(button.Enabled)e.Graphics.DrawImage(icon,point);else ControlPaint.DrawImageDisabled(e.Graphics,icon,point.X,point.Y,background);
+            }
+            else TextRenderer.DrawText(e.Graphics, button.UseMnemonic ? button.Text.Replace("&&", "\0").Replace("&", "").Replace("\0", "&") : button.Text, button.Font, Rectangle.Inflate(rect, -8, -3), !button.Enabled ? Muted : primary ? Color.White : danger ? Primary : Text, (link?TextFormatFlags.Left:TextFormatFlags.HorizontalCenter) | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             if (button.Focused && button.ShowFocusCuesForUi()) ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(rect, -4, -4));
         };
         button.EnabledChanged += (_, _) => button.Invalidate(); button.MouseEnter += (_, _) => button.Invalidate(); button.MouseLeave += (_, _) => button.Invalidate();
@@ -105,8 +182,9 @@ public static class UiTheme
     {
         grid.BackgroundColor = Color.White; grid.BorderStyle = BorderStyle.None; grid.EnableHeadersVisualStyles = false;
         grid.RowHeadersVisible = false; grid.GridColor = Line; grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-        grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None; grid.ColumnHeadersHeight = Px(38);
+        grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single; grid.ColumnHeadersHeight = Px(38);
         grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+        grid.AllowUserToResizeColumns = true;
         grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle { BackColor = Color.FromArgb(246, 243, 241), ForeColor = Muted, Font = Font(12, FontStyle.Bold), Padding = new Padding(10, 0, 8, 0), SelectionBackColor = Color.FromArgb(246, 243, 241), SelectionForeColor = Muted };
         grid.DefaultCellStyle = new DataGridViewCellStyle { Font = Font(14), ForeColor = Text, BackColor = Color.White, SelectionBackColor = Tint, SelectionForeColor = Text, Padding = new Padding(10, 5, 8, 5), NullValue = "—", WrapMode = DataGridViewTriState.False };
         grid.RowTemplate.Height = Px(44); grid.AlternatingRowsDefaultCellStyle.BackColor = Color.White; grid.AllowUserToResizeRows = false;
@@ -118,10 +196,29 @@ public static class UiTheme
                 if (UiText.Columns.TryGetValue(column.DataPropertyName, out var name) || UiText.Columns.TryGetValue(column.Name, out name)) column.HeaderText = name;
                 if (column.DataPropertyName is "Revision" or "PhienBan" or "PhienBanHoSo") column.Visible = false;
                 if (column.Visible && column.MinimumWidth < 70) column.MinimumWidth = column is DataGridViewCheckBoxColumn ? 42 : 70;
+                column.Resizable = DataGridViewTriState.True;
+            }
+            if (grid.ReadOnly && grid.Columns.Count > 0 && !AutoSizedGrids.Contains(grid))
+            {
+                var fitMode = grid.Rows.Count > 0
+                    ? DataGridViewAutoSizeColumnsMode.DisplayedCells
+                    : DataGridViewAutoSizeColumnsMode.ColumnHeader;
+                foreach (DataGridViewColumn column in grid.Columns)
+                {
+                    if (!column.Visible) continue;
+                    var preferred = column.GetPreferredWidth(fitMode == DataGridViewAutoSizeColumnsMode.DisplayedCells
+                        ? DataGridViewAutoSizeColumnMode.DisplayedCells
+                        : DataGridViewAutoSizeColumnMode.ColumnHeader, true);
+                    column.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                    column.Width = Math.Max(column.MinimumWidth, preferred + Px(8));
+                }
+                grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
+                if (grid.Rows.Count > 0) AutoSizedGrids.Add(grid);
             }
         };
         grid.CellFormatting += (_, e) => { if (e.Value is string value && UiText.Codes.TryGetValue(value, out var label)) { e.Value = label; e.FormattingApplied = true; } };
-        grid.Disposed += (_, _) => Themed.Remove(grid);
+        grid.Disposed += (_, _) => { Themed.Remove(grid); AutoSizedGrids.Remove(grid); };
+        UiGridSelection.Attach(grid);
     }
     public static GraphicsPath Round(Rectangle rectangle, int radius)
     {
@@ -135,6 +232,16 @@ public static class UiTheme
 public class StyledForm : Form
 {
     private bool configured;
+    private Func<Task>? workspaceRefresh;
+    private Func<bool>? refreshDiscardsChanges;
+    public bool CanRefreshWorkspace => workspaceRefresh is not null;
+    public bool RefreshDiscardsChanges => refreshDiscardsChanges?.Invoke() ?? false;
+    protected void ConfigureRefresh(Func<Task> refresh, Func<bool>? discardsChanges = null)
+    {
+        workspaceRefresh = refresh;
+        refreshDiscardsChanges = discardsChanges;
+    }
+    public Task RefreshWorkspaceAsync() => workspaceRefresh?.Invoke() ?? Task.CompletedTask;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string WorkspaceRoute { get; set; } = "";
     public StyledForm() { Font = UiTheme.Font(); BackColor = UiTheme.Canvas; AutoScaleMode = AutoScaleMode.None; DoubleBuffered = true; }

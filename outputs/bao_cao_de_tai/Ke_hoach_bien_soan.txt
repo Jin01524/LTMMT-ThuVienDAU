@@ -1,0 +1,58 @@
+﻿KẾ HOẠCH VÀ CẤU TRÚC BÁO CÁO
+Ngày lập: 28/11/2026. Cập nhật bố cục theo mẫu: 29/11/2026.
+Yêu cầu: tối thiểu 100 trang. Bản sau khi sắp xếp: 193 trang.
+
+1. Căn cứ và phạm vi
+- Theo Mẫu báo cáo.docx do người dùng cung cấp, gồm đúng 7 chương chính.
+- Nội dung kỹ thuật giữ theo tài liệu, schema và mã nguồn đã đối chiếu tại main 704e57e; đợt sửa bố cục không chạy lại kiểm thử hay khảo sát GitHub.
+- Thành viên theo thứ tự tên: Võ Ngọc Bình (2351220274, trưởng nhóm); Trần Mỹ Nhung (2351220275); Huỳnh Công Thủ (2351220232).
+- Lớp học phần: 23CT3. Học phần: Lập trình mạng máy tính. Giảng viên: TS. Đặng Hùng Vĩ. Khóa: 2023.
+
+2. Bảy chương chính theo mẫu
+Chương 1. Đặt tên đề tài.
+  1.1 Tên đề tài, tên ứng dụng và ba thành phần của tên; các mục tiếp theo trình bày bối cảnh, mục tiêu, phạm vi, phương pháp và tham khảo hệ thống.
+Chương 2. Đặc tả yêu cầu chức năng.
+  Quy định, vai trò, yêu cầu phi chức năng, ma trận quyền và bảng yêu cầu FR có 5 cột.
+Chương 3. Phân tích đối tượng và nhóm chức năng.
+  3.1 Danh sách đối tượng (ENT), bảng 5 cột.
+  3.2 Phân hệ và nhóm chức năng (MOD), bảng 5 cột.
+Chương 4. Phân tích chức năng đến tận cùng.
+  4.1 Cấu trúc phân rã chức năng.
+  4.2 Mô tả 29 module theo IPO, bảng 2 cột và 7 hàng nội dung theo mẫu.
+  4.3 Liên kết giữa các module.
+Chương 5. Luồng dữ liệu liên quan đến đối tượng và chức năng.
+  5.1 Ma trận Đối tượng - Chức năng CRUD, bảng 6 cột.
+  5.2 Mô tả luồng dữ liệu chính, bảng 6 cột.
+  5.3-5.14 Các workflow nghiệp vụ.
+Chương 6. Thiết kế cơ sở dữ liệu.
+  6.1 Danh sách 20 bảng, bảng mô tả 5 cột.
+  6.2 Chi tiết thuộc tính từng bảng, bảng mô tả 6 cột.
+  6.3 Sơ đồ quan hệ ERD.
+  6.4-6.6 Ràng buộc, DDC/MARC và danh mục khoa/ngành.
+Chương 7. Chia và quản lý công việc theo nhóm.
+  7.1 Phân công vai trò, bảng 4 cột.
+  7.2 Chia công việc theo giai đoạn, bảng 5 cột.
+  7.3 Theo dõi công việc, bảng 5 cột; các mốc bàn giao ở 7.3.1.
+  7.4-7.6 Phân công module, quy trình Git, tiến độ và rủi ro.
+
+3. Các phần ngoài bảy chương
+- Lời cảm ơn; trang nhận xét của giảng viên hướng dẫn; một trang trắng tiếp theo; lời mở đầu, mục lục, danh mục hình, danh mục bảng và từ viết tắt.
+- Kết luận và hướng phát triển; tài liệu tham khảo.
+- Phụ lục A: Kiến trúc phần mềm và lập trình TCP.
+- Phụ lục B: Triển khai và thiết kế giao diện.
+- Phụ lục C: Kiểm thử và đánh giá kết quả.
+- Phụ lục D: Danh mục lệnh TCP và vị trí mã.
+- Phụ lục E: Profile MARC cục bộ.
+- Phụ lục F: Đoạn mã giao thức cốt lõi.
+- Phụ lục G: Lệnh kiểm tra và tái hiện.
+
+4. Trình bày và kiểm tra
+- A4; Times New Roman 13 cho nội dung; tiêu đề chương 14, căn giữa, cùng dòng với số chương theo dạng CHƯƠNG 1: ĐẶT TÊN ĐỀ TÀI; mục nhỏ căn trái.
+- Nội dung chính căn đều; đoạn SQL/mã kỹ thuật căn trái để tránh giãn từ.
+- Lề trái 3,5 cm; phải 2 cm; trên/dưới 2,5 cm; nội dung chính giãn dòng 1,5 và thụt đầu dòng 1,27 cm.
+- Giữ nguyên bìa/logo, danh sách sinh viên, 114 bảng, 33 hình và các chỉnh sửa đã chốt trong bản hiện tại, gồm tỷ lệ tiến độ do người dùng chỉnh.
+- Cập nhật số mục, SEQ, mục lục và danh mục hình/bảng bằng Word; kiểm tra đủ 87 mục danh mục và số trang tương ứng.
+- Kiểm cấu trúc, nội dung, font, lề và xem bản in 193 trang trước khi ghi đè báo cáo chính.
+- Bản gốc và tài liệu kiểm tra được giữ trong thư mục .tooling; không sửa mã nguồn hoặc đẩy Git trong đợt này.
+
+Cập nhật 29/11/2026: hình và bảng đánh số riêng theo chương (3.1, 3.2...), phụ lục theo chữ cái (A.1...); có dấu trang MucLucBang và MucLucHinhAnh, cùng các mục điều hướng tương ứng. Đã kiểm tra bản 193 trang, gồm một trang trắng có chủ đích sau trang nhận xét.

@@ -1,8 +1,8 @@
 # Hệ thống quản lý thư viện Đại học Kiến trúc Đà Nẵng
 
-Đồ án học phần **Lập trình mạng máy tính**, lớp **23CT3**. Hệ thống gồm client Windows Forms và server Console .NET 10, giao tiếp bằng **TCP Socket trực tiếp**. Server xử lý nghiệp vụ và truy cập MySQL; client hiển thị giao diện theo MVC.
+Đồ án học phần **Lập trình mạng máy tính**, lớp **23CT3**. Hệ thống gồm client Windows Forms và server .NET 10 có cửa sổ khởi chạy và chế độ Console, giao tiếp bằng **TCP Socket trực tiếp**. Server xử lý nghiệp vụ và truy cập MySQL; client hiển thị giao diện theo MVC.
 
-Cập nhật: **28/11/2026**. Hạn nộp: **29/11/2026**.
+Cập nhật: **06/12/2026**. Hạn nộp: **29/11/2026**.
 
 Giao diện mới: [WinForms, menu phẳng và kết quả kiểm tra](tai_lieu/UI_UX_WinForms.md).
 
@@ -11,7 +11,7 @@ Giao diện mới: [WinForms, menu phẳng và kết quả kiểm tra](tai_lieu/
 | Phần | Hiện trạng |
 |---|---|
 | Khung client/server | Đã có truyền nhận TCP/JSON, timeout, giới hạn bản tin và xử lý nhiều client |
-| HT-01 — kết nối | Client yêu cầu server kiểm tra MySQL và hiển thị kết quả |
+| HT-01 — kết nối | Có cửa sổ khởi chạy server, log trực tiếp, tạo CSDL và quản trị lần đầu; client kiểm tra MySQL qua TCP |
 | TL-01 — DDC23 | Đã có bản đầu tra cây/danh mục, tìm, thêm/sửa và đối chiếu bản in |
 | TL-02 — đầu tài liệu | Đã có bản đầu tìm, thêm/sửa và quản lý trạng thái phân loại |
 | TL-04 — bản sách/vị trí | Đã có bản đầu ĐKCB/barcode, giá/ngày, tình trạng và dãy kệ/ngăn |
@@ -63,63 +63,54 @@ Các lệnh bên dưới chạy tại **thư mục chứa `ThuVienDAU.sln`**. N�
 
 ## Chạy lần đầu
 
-### 1. Chuẩn bị CSDL và cấu hình MySQL
-
-Nếu chưa có schema `ThuVienDAU`, mở [csdl/01_Tao_CSDL.sql](csdl/01_Tao_CSDL.sql) trong Workbench và chạy trên MySQL thử của nhóm. Đây là script **tạo mới**, không phải migration: không chạy lại lên CSDL đang có dữ liệu.
-
-Tạo cấu hình riêng cho server nếu file chưa tồn tại:
-
-```powershell
-if (-not (Test-Path server/appsettings.local.json)) {
-    Copy-Item server/appsettings.example.json server/appsettings.local.json
-}
-```
-
-Mở `server/appsettings.local.json` và điền thông tin trong mục `MySql`:
-
-| Khóa | Nội dung |
-|---|---|
-| `Server`, `Port` | Máy chủ và cổng MySQL; cổng thường dùng là 3306 |
-| `Database` | `ThuVienDAU` |
-| `User`, `Password` | Tài khoản MySQL được cấp quyền trên CSDL |
-| `SslMode` | Theo cấu hình kết nối của server; xem file mẫu |
-
-File `appsettings.local.json` được Git bỏ qua. Mật khẩu MySQL chỉ đặt ở server; giữ file `appsettings.example.json` làm mẫu cho các thành viên khác.
-
-### 2. Restore và build
+### 1. Restore và build
 
 ```powershell
 dotnet restore ThuVienDAU.sln --locked-mode
 dotnet build ThuVienDAU.sln -c Release --no-restore
 ```
 
-### 3. Chạy server trước
-
-Trong terminal thứ nhất:
+### 2. Mở cửa sổ khởi chạy server
 
 ```powershell
-dotnet run --project server/ThuVienDAU.Server.csproj
+dotnet run --project server_launcher/ThuVienDAU.ServerLauncher.csproj
 ```
 
-Giữ terminal mở. Khi sẵn sàng, server in:
+Trong Visual Studio, chọn **ThuVienDAU.ServerLauncher** làm Startup Project. Đây là cửa sổ vận hành server; **ThuVienDAU.Server** vẫn là chế độ Console phục vụ terminal và công cụ kiểm thử. Chỉ chạy một trong hai tại cùng IP/cổng.
 
-```text
-ThuVienDAU TCP listening on 127.0.0.1:5080
-```
+1. Bật dịch vụ **MySQL Server 8.0.21+** đã cài trên máy. MySQL Workbench riêng lẻ không thay thế MySQL Server.
+2. Nhập host/cổng MySQL, tên CSDL (mặc định `ThuVienDAU`) và tài khoản/mật khẩu MySQL đã có. Lần đầu, tài khoản này cần quyền tạo CSDL, bảng, ràng buộc, thủ tục, trigger, view và dữ liệu danh mục; có thể dùng `root` trên máy học tập của nhóm. Mặc định SSL là `Preferred`.
+3. Nếu CSDL chưa có tài khoản ứng dụng, điền **Tên quản trị ban đầu** và mật khẩu mới dài **8–256 ký tự**. Đây là tài khoản đăng nhập chương trình, khác tài khoản MySQL; không tạo tài khoản với mật khẩu công khai có sẵn.
+4. Chọn **Khởi chạy**. Server tự tạo CSDL còn thiếu hoặc khởi tạo schema rỗng bằng SQL được đóng gói trong assembly; tạo 20 bảng và các đối tượng/danh mục hiện hành, rồi mở TCP. Không cần mở Workbench/chạy SQL thủ công, không cần `mysql.exe` cho bước này.
+5. Đợi trạng thái **Đang phục vụ**, sau đó mở client. Log kết nối/khởi tạo và kết quả xử lý yêu cầu hiện ngay trong cửa sổ. Nút **Dừng server** hủy khởi chạy nếu đang thiết lập, hoặc dừng listener và chờ các kết nối kết thúc. Đóng cửa sổ cũng dừng server.
 
-### 4. Chạy client
+CSDL đã có cấu trúc được kiểm tra và tái sử dụng; không chạy lại seed/DDL, không đổi tài khoản hoặc mật khẩu đã có. CSDL không tương thích hoặc khởi tạo dở bị chặn để kiểm tra/khôi phục hoặc chọn tên CSDL mới; không tự DROP hay migration. Kiểm tra cấu trúc dựa trên cột/kiểu dữ liệu cơ bản và tên các đối tượng bắt buộc, không thay thế công cụ migration/so sánh toàn bộ định nghĩa SQL.
 
-Trong terminal thứ hai, tại gốc repo:
+Cấu hình MySQL được lưu vào `appsettings.local.json` cạnh ứng dụng đang chạy, giữ các phần cấu hình khác. File chứa mật khẩu MySQL và đã được Git bỏ qua; không gửi file này lên repo hoặc kèm bản phát hành. Mật khẩu quản trị ban đầu chỉ lưu dưới dạng băm trong CSDL, không lưu trong file cấu hình hoặc log. Chạy bản phát hành trong thư mục có quyền ghi.
+
+### 3. Mở client
 
 ```powershell
 dotnet run --project client/ThuVienDAU.WinForms.csproj
 ```
 
-Đăng nhập bằng tài khoản đã cấp, rồi chọn **Công cụ → Kiểm tra kết nối MySQL**. Client kết nối TCP tới server, sau đó server mới kiểm tra MySQL.
+Đăng nhập bằng quản trị vừa tạo hoặc tài khoản đã được cấp. Client vẫn chỉ kết nối TCP đến server; không cần biết mật khẩu MySQL.
 
-Trong Visual Studio, mở `ThuVienDAU.sln` và cấu hình hai Startup Projects: **ThuVienDAU.Server** và **ThuVienDAU.WinForms** cùng ở trạng thái **Start**. Nếu client báo chưa kết nối được server lúc vừa khởi động, đợi server sẵn sàng rồi thử lại.
+### Nhập sinh viên và tự cấp tài khoản
 
-Sau khi đổi cấu hình local, dừng và chạy lại project tương ứng để file được chép sang thư mục chạy.
+Quản lý thư viện vào **Độc giả → Nhập danh sách trường**, chọn Excel/CSV, kiểm tra rồi xác nhận nhập. Sinh viên chưa có tài khoản cần cột **Ngày sinh** (dd/MM/yyyy). Server tạo tài khoản vai trò Độc giả, tên đăng nhập bằng MSSV và mật khẩu ban đầu bằng ngày sinh ddMMyyyy: **01/05/2004 → 01052004**. Mật khẩu được băm trước khi lưu CSDL.
+
+Nhập lại danh sách giữ nguyên mật khẩu, vai trò và trạng thái khóa của tài khoản đã có. Hồ sơ sinh viên cũ chưa có tài khoản được bổ sung tài khoản khi nhập lại với ngày sinh hợp lệ. Dòng thiếu/sai ngày sinh hoặc trùng tên đăng nhập của người khác được báo lỗi, không tạo hồ sơ dở dang. Cán bộ/giảng viên vẫn nhập hồ sơ theo luồng hiện có.
+
+Các cột tối thiểu: **MaSinhVien, HoTen, LoaiDocGia, TrangThaiHocTap, NgaySinh**. Giữ cột MSSV dạng Text để bảo toàn số 0 đầu. Cần dùng cả server và client phiên bản mới; thao tác nhập lô tối đa 500 dòng có thời gian xử lý riêng tối đa 2 phút.
+
+### Bản chạy Windows không cần Visual Studio/.NET riêng
+
+```powershell
+powershell -ExecutionPolicy Bypass -File cong_cu/phat_hanh_server.ps1
+```
+
+Mở `artifacts/server-khoi-chay/win-x64/ThuVienDAU.ServerLauncher.exe`; giữ toàn bộ tệp trong thư mục phát hành. MySQL Server vẫn phải được cài và chạy. Hướng dẫn vận hành và Console: [server/README.md](server/README.md).
 
 ## Cấu hình TCP và chạy trên LAN
 
@@ -161,9 +152,10 @@ Chế độ `--tv2-demo-account` vẫn giữ cho fixture và lệnh TCP thử tr
 
 | Đường dẫn | Trách nhiệm |
 |---|---|
-| `ThuVienDAU.sln` | Solution chứa hai project |
+| `ThuVienDAU.sln` | Solution chứa client, server và cửa sổ khởi chạy server |
 | `client/` | WinForms MVC; gọi server bằng TCP, không truy cập MySQL trực tiếp |
-| `server/` | TCP listener, xử lý nghiệp vụ, kiểm quyền và truy cập MySQL |
+| `server/` | TCP listener dùng chung, khởi tạo CSDL, xử lý nghiệp vụ, kiểm quyền và truy cập MySQL |
+| `server_launcher/` | Cửa sổ vận hành: cấu hình, khởi chạy/dừng và log trực tiếp |
 | `server/Contracts/` | DTO và quy ước TCP dùng chung, liên kết khi build client |
 | `client/Modules/` và `server/Modules/` | Module chia theo TV1/TV2/TV3 và người phụ trách |
 | `csdl/` | SQL tạo mới, cấu hình DDC23/MARC21 và nghiệp vụ |
